@@ -1,0 +1,15 @@
+{
+  "FixedFileInfo": { "FileVersion": { "Major": 1, "Minor": 0, "Patch": 0, "Build": 0 }, "ProductVersion": { "Major": 1, "Minor": 0, "Patch": 0, "Build": 0 } },
+  "StringFileInfo": {
+    "CompanyName": "Owain Williams",
+    "FileDescription": "Winston personal dashboard",
+    "InternalName": "winston",
+    "OriginalFilename": "winston.exe",
+    "ProductName": "Winston",
+    "LegalCopyright": "MIT licence. https://github.com/OwainWilliams/Winston",
+    "FileVersion": "1.0.0.0",
+    "ProductVersion": "1.0.0.0"
+  },
+  "VarFileInfo": { "Translation": { "LangID": "0409", "CharsetID": "04B0" } },
+  "IconPath": "winston.ico"
+}

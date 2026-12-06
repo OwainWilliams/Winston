@@ -30,7 +30,10 @@ jobs:
         run: |
           cd hub
           go test ./...
-          go build -ldflags "-H=windowsgui -s -w" -o ../dist/app/winston.exe .
+          # Give the exe an icon and proper file details; anonymous exes worry virus scanners.
+          go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.4.1 -64 -o resource_windows_amd64.syso versioninfo.json
+          if ($LASTEXITCODE -ne 0) { throw "version info failed" }
+          go build -ldflags "-H=windowsgui" -o ../dist/app/winston.exe .
 
       - name: Bundle Ruby and the dashboard
         shell: pwsh

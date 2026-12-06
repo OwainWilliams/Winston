@@ -8,7 +8,10 @@
 AppId={{8C1F4E0B-6F0E-4B7B-9C55-2D6B7A1E57A1}
 AppName=Winston
 AppVersion={#AppVersion}
-AppPublisher=Winston
+AppPublisher=Owain Williams
+AppPublisherURL=https://github.com/OwainWilliams/Winston
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Winston personal dashboard installer
 DefaultDirName={localappdata}\Programs\Winston
 DefaultGroupName=Winston
 DisableProgramGroupPage=yes
