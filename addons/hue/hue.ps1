@@ -74,9 +74,13 @@ try {
   if ($action -eq "all-on") { $change = @("0", @{ on = $true }) }
   if ($action -eq "all-off") { $change = @("0", @{ on = $false }) }
   if ($action -match '^(on|off)-(\d+)$') { $change = @($Matches[2], @{ on = ($Matches[1] -eq "on") }) }
-  if ($action -match '^bri-(\d+)$' -and $env:WINSTON_INPUT_VALUE -match '^\d+$') {
-    $pct = [math]::Min(100, [math]::Max(1, [int]$env:WINSTON_INPUT_VALUE))
-    $change = @($Matches[1], @{ on = $true; bri = [int][math]::Round($pct * 2.54) })
+  if ($action -match '^bri-(\d+)$') {
+    $id = $Matches[1]
+    $pct = 0
+    if ([int]::TryParse($env:WINSTON_INPUT_VALUE, [ref]$pct)) {
+      $pct = [math]::Min(100, [math]::Max(1, $pct))
+      $change = @($id, @{ on = $true; bri = [int][math]::Round($pct * 2.54) })
+    }
   }
   if ($change) {
     Call "$api/$key/groups/$($change[0])/action" "Put" ($change[1] | ConvertTo-Json -Compress) | Out-Null
