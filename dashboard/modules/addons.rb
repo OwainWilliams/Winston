@@ -40,6 +40,8 @@ post "/addons/:id/settings" do
 end
 
 post "/addons/:id/run" do
-  hub_do(:post, "/api/addons/#{params[:id]}/run", { action: params[:action].to_s })
+  # Anything filled in on the page goes along too; ticked boxes become "a,b,c".
+  inputs = params[:input].is_a?(Hash) ? params[:input].to_h { |k, v| [k, Array(v).join(",")] } : {}
+  hub_do(:post, "/api/addons/#{params[:id]}/run", { action: params[:action].to_s, inputs: inputs })
   redirect "/addons/#{params[:id]}"
 end

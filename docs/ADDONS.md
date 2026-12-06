@@ -42,7 +42,8 @@ them on.
 Environment variables:
 
 - `WINSTON_SETTING_<KEY>` for each setting, for example `WINSTON_SETTING_API_KEY`
-- `WINSTON_ACTION`: empty on a normal run, or the id of the button someone clicked
+- `WINSTON_ACTION`: empty on a normal run, or the id of the button, slider or form someone used
+- `WINSTON_INPUT_<KEY>`: what they entered. A slider sends `WINSTON_INPUT_VALUE` (1 to 100); a form sends one per field, with ticked boxes joined by commas
 
 It has 60 seconds to finish.
 
@@ -60,9 +61,14 @@ One JSON object on standard output. Only `headline` is required.
     { "type": "stats", "title": "Totals", "items": [{ "label": "Drives", "value": "2" }] },
     { "type": "list", "title": "Drives", "rows": [
       { "title": "Drive C:", "detail": "180 GB free of 476 GB", "status": "38% free", "level": "ok", "url": "https://example.com",
-        "action": { "id": "clean-c", "label": "Clean up" } }
+        "actions": [{ "id": "clean-c", "label": "Clean up", "confirm": "Delete temporary files on C:?" }],
+        "slider": { "id": "quota-c", "label": "Quota", "value": 80 } }
     ] },
     { "type": "chart", "title": "Free space", "unit": "%", "points": [{ "label": "C:", "value": 38 }] },
+    { "type": "form", "title": "Add a drive", "action": "add", "submit": "Add", "fields": [
+      { "key": "NAME", "label": "Name", "type": "text" },
+      { "key": "DRIVES", "label": "Drives", "type": "checks", "options": [{ "value": "D", "label": "Drive D:" }] }
+    ] },
     { "type": "text", "text": "Any plain text." }
   ]
 }
@@ -72,8 +78,8 @@ One JSON object on standard output. Only `headline` is required.
 |---|---|
 | `headline`, `detail` | The home card and the top of the page. |
 | `level` | `ok`, `warn` or `bad`. Sets the status chip and counts towards the alerts on the home screen. |
-| `actions` | Buttons on the page. Clicking one runs your program again with `WINSTON_ACTION` set to its `id`. |
-| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip, link and `action` button, which works like the ones in `actions`), `chart` (bars) and `text`. Each can have a `title`. |
+| `actions` | Buttons on the page. Clicking one runs your program again with `WINSTON_ACTION` set to its `id`. Add `confirm` text to ask before running. |
+| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip, link, `actions` buttons and a `slider`), `form` (text boxes and tick boxes with a submit button), `chart` (bars) and `text`. Each can have a `title`. |
 
 If the program fails, prints something that is not JSON, or takes too long,
 Winston shows the problem on the card and keeps the last good result.
@@ -86,7 +92,7 @@ Three ready-made add-ons are installed with Winston and live in
 - **hello**: the smallest useful add-on, with one setting and one button
 - **system**: processor, memory, drives and uptime for this PC, with stats, lists and charts
 
-- **hue**: Philips Hue lights, with pairing, a button on each row and a saved key
+- **hue**: Philips Hue lights, with pairing, buttons and a brightness slider on each row, a form and a saved key
 
 Installing a new version of Winston replaces these three with the latest
 copies. To change one, copy its folder under a new name and edit the copy.

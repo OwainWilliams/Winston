@@ -67,18 +67,40 @@ if (Test-Path $keyFile) {
 }
 if (-not $key) { Finish "Not paired" "Press the round button on the bridge, then choose Pair with bridge" "ok" $pair }
 
-# 3. Switch lights if a button was clicked. Group 0 is every light.
-$switch = $null
-if ($action -eq "all-on") { $switch = @("0", $true) }
-if ($action -eq "all-off") { $switch = @("0", $false) }
-if ($action -match '^(on|off)-(\d+)$') { $switch = @($Matches[2], ($Matches[1] -eq "on")) }
-
+# 3. Do what was asked on the page. Group 0 is every light.
+$note = ""
 try {
-  if ($switch) {
-    $body = @{ on = $switch[1] } | ConvertTo-Json -Compress
-    Call "$api/$key/groups/$($switch[0])/action" "Put" $body | Out-Null
+  $change = $null   # a group id and what to send it
+  if ($action -eq "all-on") { $change = @("0", @{ on = $true }) }
+  if ($action -eq "all-off") { $change = @("0", @{ on = $false }) }
+  if ($action -match '^(on|off)-(\d+)$') { $change = @($Matches[2], @{ on = ($Matches[1] -eq "on") }) }
+  if ($action -match '^bri-(\d+)$' -and $env:WINSTON_INPUT_VALUE -match '^\d+$') {
+    $pct = [math]::Min(100, [math]::Max(1, [int]$env:WINSTON_INPUT_VALUE))
+    $change = @($Matches[1], @{ on = $true; bri = [int][math]::Round($pct * 2.54) })
+  }
+  if ($change) {
+    Call "$api/$key/groups/$($change[0])/action" "Put" ($change[1] | ConvertTo-Json -Compress) | Out-Null
     Start-Sleep -Milliseconds 700   # give the bulbs a moment before reading them back
   }
+
+  if ($action -eq "group-create") {
+    $name = "$env:WINSTON_INPUT_NAME".Trim()
+    if (-not $name -or $env:WINSTON_INPUT_LIGHTS -notmatch '^\d+(,\d+)*$') {
+      $note = "A group needs a name and at least one light"
+    } else {
+      if ($name.Length -gt 32) { $name = $name.Substring(0, 32) }
+      $new = @{ name = $name; lights = @($env:WINSTON_INPUT_LIGHTS -split ","); type = "Zone"; class = "Other" }
+      # Zones show up in the Hue app too. Older bridges only know plain light groups.
+      $reply = @(Call "$api/$key/groups" "Post" ([Text.Encoding]::UTF8.GetBytes(($new | ConvertTo-Json -Compress))))[0]
+      if (-not $reply.success) {
+        $new.Remove("class"); $new.type = "LightGroup"
+        $reply = @(Call "$api/$key/groups" "Post" ([Text.Encoding]::UTF8.GetBytes(($new | ConvertTo-Json -Compress))))[0]
+      }
+      if (-not $reply.success) { $note = "The bridge would not make the group: $($reply.error.description)" }
+    }
+  }
+  if ($action -match '^group-delete-(\d+)$') { Call "$api/$key/groups/$($Matches[1])" "Delete" | Out-Null }
+
   # 4. Read everything.
   $groups = Call "$api/$key/groups"
   $lights = Call "$api/$key/lights"
@@ -88,25 +110,44 @@ try {
 # When the bridge refuses the key it answers with a list holding an error.
 if ($groups.error) { Finish "The bridge did not accept the saved key" "Press the round button on the bridge, then choose Pair with bridge" "warn" $pair }
 
+# Rooms come from the Hue app. Groups are your own sets of lights, made here or as Zones in the app.
 $rooms = @()
+$own = @()
 $lit = @()
 foreach ($g in $groups.PSObject.Properties) {
-  $room = $g.Value
-  if ($room.type -ne "Room" -and $room.type -ne "Zone") { continue }
-  $on = [bool]$room.state.any_on
-  $status = if ($room.state.all_on) { "On" } elseif ($on) { "Some on" } else { "Off" }
-  if ($on) { $lit += $room.name }
-  $count = @($room.lights).Count
-  $do = if ($on) { @{ id = "off-$($g.Name)"; label = "Turn off" } } else { @{ id = "on-$($g.Name)"; label = "Turn on" } }
-  $rooms += @{ title = $room.name; detail = "$($room.type), $count light$(if ($count -ne 1) { 's' })"; status = $status; action = $do; sort = "$([int](-not $on))$($room.name)" }
+  $group = $g.Value
+  $isRoom = $group.type -eq "Room"
+  if (-not $isRoom -and $group.type -ne "Zone" -and $group.type -ne "LightGroup") { continue }
+  $on = [bool]$group.state.any_on
+  $count = @($group.lights).Count
+  $row = @{
+    title  = $group.name
+    detail = "$count light$(if ($count -ne 1) { 's' })"
+    status = if ($group.state.all_on) { "On" } elseif ($on) { "Some on" } else { "Off" }
+    sort   = "$([int](-not $on))$($group.name)"
+  }
+  $row.actions = @(if ($on) { @{ id = "off-$($g.Name)"; label = "Turn off" } } else { @{ id = "on-$($g.Name)"; label = "Turn on" } })
+  if ($null -ne $group.action.bri) {
+    $row.slider = @{ id = "bri-$($g.Name)"; label = "Brightness"; value = [int][math]::Max(1, [math]::Round($group.action.bri / 2.54)) }
+  }
+  if ($isRoom) {
+    if ($on) { $lit += $group.name }
+    $rooms += $row
+  } else {
+    $row.actions += @{ id = "group-delete-$($g.Name)"; label = "Delete"; confirm = "Delete the group $($group.name)? The lights themselves are not affected." }
+    $own += $row
+  }
 }
 $rooms = @($rooms | Sort-Object { $_.sort } | ForEach-Object { $_.Remove("sort"); $_ })
+$own = @($own | Sort-Object { $_.sort } | ForEach-Object { $_.Remove("sort"); $_ })
 
 $rows = @()
+$choices = @()
 $onCount = 0
 $lost = 0
 foreach ($l in $lights.PSObject.Properties) {
   $light = $l.Value
+  $choices += @{ value = $l.Name; label = $light.name }
   $row = @{ title = $light.name; detail = "$($light.productname)"; status = "Off"; sort = "1$($light.name)" }
   if (-not $light.state.reachable) {
     $lost++
@@ -114,26 +155,35 @@ foreach ($l in $lights.PSObject.Properties) {
   } elseif ($light.state.on) {
     $onCount++
     $row.sort = "0$($light.name)"
-    $row.status = if ($null -ne $light.state.bri) { "On $([int][math]::Round($light.state.bri / 254 * 100))%" } else { "On" }
+    $row.status = if ($null -ne $light.state.bri) { "On $([int][math]::Round($light.state.bri / 2.54))%" } else { "On" }
   }
   $rows += $row
 }
 $rows = @($rows | Sort-Object { $_.sort } | ForEach-Object { $_.Remove("sort"); $_ })
+$choices = @($choices | Sort-Object { $_.label })
+
+$blocks = @(
+  @{ type = "stats"; items = @(
+    @{ label = "Lights on"; value = "$onCount" },
+    @{ label = "Rooms lit"; value = "$($lit.Count) of $($rooms.Count)" },
+    @{ label = "Unreachable"; value = "$lost" },
+    @{ label = "Bridge"; value = $bridge }
+  ) },
+  @{ type = "list"; title = "Rooms"; rows = $rooms }
+)
+if ($own.Count -gt 0) { $blocks += @{ type = "list"; title = "Groups"; rows = $own } }
+$blocks += @{ type = "form"; title = "Make a new group"; action = "group-create"; submit = "Create group"; fields = @(
+  @{ key = "NAME"; label = "Name"; type = "text" },
+  @{ key = "LIGHTS"; label = "Lights"; type = "checks"; options = $choices }
+) }
+$blocks += @{ type = "list"; title = "Lights"; rows = $rows }
 
 $detail = if ($lit.Count -gt 0) { "Lit: $($lit -join ', ')" } else { "Everything is off" }
+if ($note) { $detail = $note }
 @{
   headline = "$onCount of $($rows.Count) lights on"
   detail   = $detail
-  level    = "ok"
+  level    = $(if ($note) { "warn" } else { "ok" })
   actions  = @(@{ id = "all-on"; label = "All on" }, @{ id = "all-off"; label = "All off" })
-  blocks   = @(
-    @{ type = "stats"; items = @(
-      @{ label = "Lights on"; value = "$onCount" },
-      @{ label = "Rooms lit"; value = "$($lit.Count) of $($rooms.Count)" },
-      @{ label = "Unreachable"; value = "$lost" },
-      @{ label = "Bridge"; value = $bridge }
-    ) },
-    @{ type = "list"; title = "Rooms"; rows = $rooms },
-    @{ type = "list"; title = "Lights"; rows = $rows }
-  )
-} | ConvertTo-Json -Depth 6
+  blocks   = $blocks
+} | ConvertTo-Json -Depth 8

@@ -146,7 +146,7 @@ func (a *Addons) scan() {
 }
 
 // run executes the add-on once and stores what it printed.
-func (a *Addons) run(id, action string) {
+func (a *Addons) run(id, action string, inputs map[string]string) {
 	a.mu.Lock()
 	ad := a.addons[id]
 	if ad == nil || ad.running || len(ad.Run) == 0 {
@@ -157,6 +157,11 @@ func (a *Addons) run(id, action string) {
 	dir := filepath.Join(a.dir, id)
 	args := append([]string(nil), ad.Run...)
 	env := append(os.Environ(), "WINSTON_ACTION="+action)
+	for k, v := range inputs {
+		if settingKey.MatchString(k) {
+			env = append(env, "WINSTON_INPUT_"+k+"="+v)
+		}
+	}
 	for _, s := range ad.Settings {
 		env = append(env, "WINSTON_SETTING_"+s.Key+"="+a.stateOf(id).Values[s.Key])
 	}
@@ -228,7 +233,7 @@ func (a *Addons) loop() {
 		}
 		a.mu.Unlock()
 		for _, id := range due {
-			go a.run(id, "")
+			go a.run(id, "", nil)
 		}
 		time.Sleep(10 * time.Second)
 	}
@@ -305,7 +310,7 @@ func (a *Addons) Routes(mux *http.ServeMux) {
 		a.saveState()
 		a.mu.Unlock()
 		if on {
-			a.run(id, "")
+			a.run(id, "", nil)
 		}
 	}))
 
@@ -323,18 +328,25 @@ func (a *Addons) Routes(mux *http.ServeMux) {
 		on := a.addons[id].Enabled
 		a.mu.Unlock()
 		if on {
-			a.run(id, "")
+			a.run(id, "", nil)
 		}
 	}))
 
-	// Runs the add-on now; with an action id, that is passed to it as WINSTON_ACTION.
+	// Runs the add-on now; with an action id, that is passed to it as WINSTON_ACTION,
+	// and anything typed into its page as WINSTON_INPUT_<KEY>.
 	mux.HandleFunc("POST /api/addons/{id}/run", change(func(id string, in map[string]any) {
 		action, _ := in["action"].(string)
 		a.mu.Lock()
 		on := a.addons[id].Enabled
 		a.mu.Unlock()
 		if on {
-			a.run(id, action)
+			inputs := map[string]string{}
+			if m, ok := in["inputs"].(map[string]any); ok {
+				for k, v := range m {
+					inputs[k], _ = v.(string)
+				}
+			}
+			a.run(id, action, inputs)
 		}
 	}))
 }

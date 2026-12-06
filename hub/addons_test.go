@@ -30,12 +30,12 @@ func TestAddons(t *testing.T) {
 	if len(a.Summaries()) != 0 {
 		t.Fatal("add-ons must start disabled")
 	}
-	a.run("hello", "") // disabled add-ons can still be run directly; the API guards this
+	a.run("hello", "", nil) // disabled add-ons can still be run directly; the API guards this
 	a.stateOf("hello").Values["WHO"] = "there"
 	a.stateOf("hello").Enabled, a.stateOf("broken").Enabled = true, true
 	a.scan()
-	a.run("hello", "go")
-	a.run("broken", "")
+	a.run("hello", "go", nil)
+	a.run("broken", "", nil)
 
 	got := map[string]Summary{}
 	for _, s := range a.Summaries() {

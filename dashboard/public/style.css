@@ -185,3 +185,9 @@ dt, dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line-2); } d
 .checks label span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .checks input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--cyan); }
 .tags { align-items: center; } .tags form { margin: 0; }
+
+/* Sliders and forms on add-on pages */
+.slider { display: flex; align-items: center; gap: 8px; margin: 0 8px 0 0; font: 13px var(--mono); }
+.slider input { width: 150px; min-height: 0; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--cyan); cursor: pointer; }
+.slider input:focus { box-shadow: none; outline: 2px solid var(--cyan); outline-offset: 4px; }
+.label { font: 13px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

@@ -97,16 +97,30 @@ jobs:
             "[$env:WINSTON_SETTING_BRIDGE $action] $($out -replace '\s+', ' ')" | Write-Host
             $out | ConvertFrom-Json
           }
+          function Block($r, $title) { $r.blocks | Where-Object { $_.title -eq $title } }
           # An old bridge (plain HTTP), a new one (HTTPS, own certificate), then nothing there at all.
           foreach ($bridge in "127.0.0.1:8099", "127.0.0.1:8443") {
             $env:WINSTON_SETTING_BRIDGE = $bridge
             if ((Hue "").headline -ne "Not paired") { throw "should start unpaired" }
             $r = Hue "pair"
             if ($r.headline -ne "2 of 3 lights on") { throw "wrong reading after pairing" }
-            if ($r.blocks[1].rows.Count -ne 2) { throw "should list two rooms" }
-            $office = $r.blocks[1].rows | Where-Object { $_.action.id -eq "on-2" }
-            if (-not $office) { throw "the room that is off should offer Turn on" }
+            $rooms = (Block $r "Rooms").rows
+            if ($rooms.Count -ne 2) { throw "should list two rooms" }
+            if (-not ($rooms | Where-Object { $_.actions[0].id -eq "on-2" })) { throw "the room that is off should offer Turn on" }
             if ((Hue "on-2").detail -ne "Lit: Living room, Büro") { throw "the second room should now be lit, with its name intact" }
+
+            $env:WINSTON_INPUT_VALUE = "80"
+            $living = (Block (Hue "bri-1") "Rooms").rows | Where-Object { $_.title -eq "Living room" }
+            if ($living.slider.value -ne 80) { throw "brightness should now be 80, got $($living.slider.value)" }
+
+            $env:WINSTON_INPUT_NAME = "Abend für zwei"; $env:WINSTON_INPUT_LIGHTS = "1,3"
+            $made = (Block (Hue "group-create") "Groups").rows
+            if ($made.title -ne "Abend für zwei" -or $made.detail -ne "2 lights") { throw "the new group should be listed" }
+            $delete = ($made.actions | Where-Object { $_.label -eq "Delete" }).id
+            if (Block (Hue $delete) "Groups") { throw "the group should be gone after Delete" }
+            $env:WINSTON_INPUT_LIGHTS = ""
+            if ((Hue "group-create").level -ne "warn") { throw "a group with no lights should be refused" }
+
             if ((Hue "all-off").headline -ne "0 of 3 lights on") { throw "all off did not work" }
             Remove-Item addons\hue\key.txt
           }
