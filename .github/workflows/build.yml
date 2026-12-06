@@ -97,7 +97,12 @@ jobs:
         run: |
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           & $mp -SignatureUpdate | Select-Object -Last 2
-          foreach ($f in "dist\app\winston.exe", "dist\app\dashboard", "dist\app\ruby", "dist\Winston-Setup.exe") {
+          # Turn on the cloud check, which is what blocks downloads on a home PC.
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendAllSamples -CloudBlockLevel High -ErrorAction Continue
+          $st = Get-MpComputerStatus
+          "::notice title=Defender status::enabled $($st.AntivirusEnabled) realtime $($st.RealTimeProtectionEnabled) maps $((Get-MpPreference).MAPSReporting) sigs $($st.AntivirusSignatureLastUpdated)"
+          Compress-Archive dist\Winston-Setup.exe dist\Winston-Setup.zip
+          foreach ($f in "dist\app\winston.exe", "dist\app\dashboard", "dist\app\ruby", "addons\hello", "addons\system", "start.bat", "install-startup.bat", "dist\Winston-Setup.exe", "dist\Winston-Setup.zip") {
             $out = (& $mp -Scan -ScanType 3 -File (Resolve-Path $f) -DisableRemediation | Out-String) -replace "\s+", " "
             $kind = if ($LASTEXITCODE -eq 0) { "notice" } else { "warning" }
             "::$kind title=Defender $f::exit $LASTEXITCODE $out"
