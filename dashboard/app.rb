@@ -12,6 +12,7 @@ set :port, ENV.fetch("WINSTON_PORT", "7373").to_i
 set :server, :webrick
 enable :sessions
 set :show_exceptions, :after_handler
+set :host_authorization, { permitted_hosts: [] } # local only; the bind address is the guard
 
 HUB = URI(ENV.fetch("WINSTON_HUB", "http://127.0.0.1:7374"))
 MODULES = [] # filled by add_module, in the order they appear in the menu
@@ -72,8 +73,11 @@ get "/" do
   @refresh = true
   @summary = hub_get("/api/summary")
   @cards = @summary["modules"].filter_map do |s|
-    mod = MODULES.find { |m| m[:id] == s["id"] }
-    s.merge("title" => mod[:title], "path" => s["level"] == "off" ? "/settings##{mod[:id]}" : mod[:path]) if mod
+    if s["path"] # an add-on: the hub tells us its name and page
+      s
+    elsif (mod = MODULES.find { |m| m[:id] == s["id"] })
+      s.merge("title" => mod[:title], "path" => s["level"] == "off" ? "/settings##{mod[:id]}" : mod[:path])
+    end
   end
   erb :home
 end
@@ -84,4 +88,4 @@ get "/settings" do
 end
 
 # The modules, in menu order. Add new ones here.
-%w[heating websites github].each { |name| require_relative "modules/#{name}" }
+%w[heating websites github addons].each { |name| require_relative "modules/#{name}" }

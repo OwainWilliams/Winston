@@ -1,0 +1,26 @@
+<p class="lead">Add-ons are small programs that give Winston new pages. Each one is a folder in <code><%= h @addons["dir"] %></code>.</p>
+<p class="alert">Add-ons run with the same access to this PC as you have. Only switch on ones you wrote or trust.</p>
+<% if @addons["addons"].empty? %><p class="muted">No add-ons installed.</p><% end %>
+<div class="cols">
+<% @addons["addons"].each do |a| %>
+  <section class="card">
+    <div class="row between">
+      <h3><%= h a["name"] %></h3>
+      <span class="badge <%= a["enabled"] ? "ok" : "off" %>"><%= a["enabled"] ? "On" : "Off" %></span>
+    </div>
+    <p class="muted">Folder: <%= h a["id"] %> · runs every <%= a["every_minutes"] %> min<% unless a["error"].to_s.empty? %> · <span class="warn">it <%= h a["error"] %></span><% end %></p>
+    <% unless a["settings"].to_a.empty? %>
+      <form method="post" action="/addons/<%= h a["id"] %>/settings" class="stack">
+        <% a["settings"].each do |s| %>
+          <label for="<%= h a["id"] %>-<%= h s["key"] %>"><%= h(s["label"].to_s.empty? ? s["key"] : s["label"]) %></label>
+          <input id="<%= h a["id"] %>-<%= h s["key"] %>" name="values[<%= h s["key"] %>]" type="<%= s["secret"] ? "password" : "text" %>" value="<%= h s["value"] %>" placeholder="<%= "Saved. Leave blank to keep it." if s["secret"] && s["set"] %>" autocomplete="off">
+        <% end %>
+        <button class="btn outline">Save settings</button>
+      </form>
+    <% end %>
+    <form method="post" action="/addons/<%= h a["id"] %>/enable" class="bottom">
+      <button class="btn <%= "outline" if a["enabled"] %>" name="enabled" value="<%= !a["enabled"] %>"><%= a["enabled"] ? "Switch off" : "Switch on" %></button>
+    </form>
+  </section>
+<% end %>
+</div>

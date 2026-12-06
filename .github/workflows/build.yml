@@ -1,0 +1,101 @@
+# Builds Winston-Setup.exe on Windows, tests the packaged app, and attaches
+# the installer to a GitHub Release when a version tag (v1.2.3) is pushed.
+name: Build installer
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  RUBY_BUILD: rubyinstaller-3.3.6-2-x64
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: hub/go.mod
+          cache-dependency-path: hub/go.sum
+
+      - name: Test and build the hub
+        shell: pwsh
+        run: |
+          cd hub
+          go test ./...
+          go build -ldflags "-H=windowsgui -s -w" -o ../dist/app/winston.exe .
+
+      - name: Bundle Ruby and the dashboard
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-3.3.6-2/$env:RUBY_BUILD.7z"
+          Invoke-WebRequest $url -OutFile ruby.7z
+          7z x ruby.7z -odist | Out-Null
+          Move-Item "dist/$env:RUBY_BUILD" dist/app/ruby
+          # Install the gems into the bundled Ruby, not the runner's own.
+          $env:GEM_HOME = $null; $env:GEM_PATH = $null
+          & dist/app/ruby/bin/gem.cmd install sinatra rackup webrick --no-document
+          if ($LASTEXITCODE -ne 0) { throw "gem install failed" }
+          Remove-Item dist/app/ruby/share/doc -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item dashboard dist/app/dashboard -Recurse
+
+      - name: Test the packaged app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $addons = "$env:APPDATA\Winston\addons"
+          New-Item -ItemType Directory -Force $addons | Out-Null
+          Copy-Item addons\* $addons -Recurse
+          Start-Process dist\app\winston.exe -ArgumentList "-demo", "-background"
+
+          $up = $false
+          foreach ($i in 1..60) {
+            try { Invoke-WebRequest http://127.0.0.1:7373/ -UseBasicParsing | Out-Null; $up = $true; break } catch { Start-Sleep 1 }
+          }
+          if (-not $up) {
+            Get-Content "$env:TEMP\winston-dashboard.log" -ErrorAction SilentlyContinue
+            throw "The dashboard did not start"
+          }
+
+          foreach ($id in "hello", "disk-space") {
+            Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7374/api/addons/$id/enable" -Body '{"enabled":true}' -ContentType "application/json" | Out-Null
+          }
+          $list = (Invoke-RestMethod http://127.0.0.1:7374/api/addons).addons
+          $list | ForEach-Object { "add-on $($_.id): $($_.result.headline) $($_.error)" }
+          if ($list.Count -lt 2 -or ($list | Where-Object { $_.error -or -not $_.result })) { throw "An example add-on failed" }
+
+          foreach ($p in "/", "/heating", "/websites", "/github", "/settings", "/addons/hello", "/addons/disk-space") {
+            $r = Invoke-WebRequest "http://127.0.0.1:7373$p" -UseBasicParsing
+            "$p $($r.StatusCode)"
+          }
+          Stop-Process -Name winston -Force
+          Get-Process rubyw -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME.Substring(1) } else { "0.0.$env:GITHUB_RUN_NUMBER" }
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$version" installer\winston.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Winston-Setup
+          path: dist/Winston-Setup.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Winston-Setup.exe
+          generate_release_notes: true

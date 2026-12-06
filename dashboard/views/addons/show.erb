@@ -1,0 +1,45 @@
+<% level_words = { "ok" => "Nominal", "warn" => "Attention", "bad" => "Fault" } %>
+<div class="row between wrap">
+  <div>
+    <div class="overline">Add-on · updated <%= ago @addon["last_run"] %></div>
+    <h1><%= h @addon["name"] %></h1>
+  </div>
+  <form method="post" action="/addons/<%= h @addon["id"] %>/run" class="row wrap">
+    <% @result["actions"].to_a.each do |a| %><button name="action" value="<%= h a["id"] %>"><%= h a["label"] %></button><% end %>
+    <button name="action" value="">Refresh</button>
+  </form>
+</div>
+<% unless @addon["error"].to_s.empty? %><p class="alert" role="alert">This add-on <%= h @addon["error"] %>.</p><% end %>
+<% if @result["headline"] %>
+  <section class="card tile">
+    <div class="row between"><span class="headline"><%= h @result["headline"] %></span><span class="badge <%= h @result["level"] %>"><%= level_words[@result["level"]] %></span></div>
+    <span class="muted"><%= h @result["detail"] %></span>
+  </section>
+<% end %>
+<% @result["blocks"].to_a.each do |b| %>
+  <% next unless b.is_a?(Hash) %>
+  <section class="card">
+    <% if b["title"] %><h2><%= h b["title"] %></h2><% end %>
+    <% case b["type"] when "stats" %>
+      <div class="stats"><% b["items"].to_a.each do |i| %><div><span class="muted"><%= h i["label"] %></span><strong><%= h i["value"] %></strong></div><% end %></div>
+    <% when "list" %>
+      <% b["rows"].to_a.each do |r| %>
+        <div class="item">
+          <div>
+            <% if (url = safe_url(r["url"])) %><a class="title" href="<%= h url %>" target="_blank" rel="noopener"><%= h r["title"] %></a><% else %><span class="title"><%= h r["title"] %></span><% end %>
+            <div class="muted"><%= h r["detail"] %></div>
+          </div>
+          <% if r["status"] %><span class="badge <%= h r["level"] %>"><%= h r["status"] %></span><% end %>
+        </div>
+      <% end %>
+    <% when "chart" %>
+      <% points = b["points"].to_a.select { |p| p["value"].is_a?(Numeric) } %>
+      <% top = [points.map { |p| p["value"] }.max.to_f, 0.0001].max %>
+      <div class="bars"><% points.each do |p| %>
+        <div class="bar"><span class="n"><%= h p["value"] %><%= h b["unit"] %></span><div style="height: <%= [(p["value"] / top * 130).round, 0].max %>px"></div><span><%= h p["label"] %></span></div>
+      <% end %></div>
+    <% else %>
+      <p><%= h b["text"] %></p>
+    <% end %>
+  </section>
+<% end %>

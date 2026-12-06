@@ -3,12 +3,14 @@ module winston/hub
 go 1.26.0
 
 require (
+	fyne.io/systray v1.12.2
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.64.0
 )
 
 require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/godbus/dbus/v5 v5.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect

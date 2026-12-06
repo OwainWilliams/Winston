@@ -1,4 +1,6 @@
 // Winston hub: runs each module's checks and serves a local API for the dashboard.
+// In the installed app it is also the launcher: it starts the dashboard,
+// opens the window and sits in the system tray.
 package main
 
 import (
@@ -6,18 +8,30 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
 	_ "modernc.org/sqlite"
 )
 
+const dashboardURL = "http://localhost:7373"
+
 func main() {
 	addr := flag.String("addr", "127.0.0.1:7374", "address for the local API")
 	demo := flag.Bool("demo", false, "use pretend data instead of real accounts")
+	background := flag.Bool("background", false, "start without opening the window")
 	flag.Parse()
+
+	// Only one Winston at a time: if it is already running, just show its window.
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		openWindow(dashboardURL)
+		return
+	}
 
 	cfg, err := os.UserConfigDir()
 	if err != nil {
@@ -35,12 +49,13 @@ func main() {
 	}
 	app.db.SetMaxOpenConns(1)
 
-	// Every module Winston runs. Add new ones here.
+	// Every built-in module Winston runs. Add new ones here.
 	modules := []Module{
 		newHeating(app),
 		newWebsites(app),
 		newGitHub(app),
 	}
+	addons := newAddons(app)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, r *http.Request) {
@@ -50,6 +65,7 @@ func main() {
 			s.ID = m.ID()
 			out = append(out, s)
 		}
+		out = append(out, addons.Summaries()...)
 		reply(w, 200, map[string]any{"demo": app.demo, "modules": out})
 	})
 	for _, m := range modules {
@@ -61,7 +77,56 @@ func main() {
 			}
 		}()
 	}
-
+	addons.Routes(mux)
+	go addons.loop()
+	go func() { log.Fatal(http.Serve(listener, mux)) }()
 	fmt.Printf("Winston hub listening on http://%s (data in %s)\n", *addr, app.dir)
-	log.Fatal(http.ListenAndServe(*addr, mux))
+
+	// Installed app: the dashboard and its Ruby sit next to this program.
+	dashboard := startDashboard()
+	if dashboard != nil && !*background {
+		go func() {
+			waitFor("127.0.0.1:7373", 20*time.Second)
+			openWindow(dashboardURL)
+		}()
+	}
+	runTray(dashboard != nil, func() { openWindow(dashboardURL) }, func() { openFolder(addons.dir) })
+	if dashboard != nil {
+		dashboard.Process.Kill()
+	}
+}
+
+// startDashboard launches the bundled dashboard, or returns nil when running
+// from source (where you start the dashboard yourself).
+func startDashboard() *exec.Cmd {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil
+	}
+	dir := filepath.Dir(exe)
+	ruby, script := filepath.Join(dir, "ruby", "bin", "rubyw.exe"), filepath.Join(dir, "dashboard", "app.rb")
+	if !fileExists(ruby) || !fileExists(script) {
+		return nil
+	}
+	cmd := exec.Command(ruby, script)
+	cmd.Dir = filepath.Dir(script)
+	cmd.Env = append(os.Environ(), "APP_ENV=production")
+	hideWindow(cmd)
+	if logFile, err := os.Create(filepath.Join(os.TempDir(), "winston-dashboard.log")); err == nil {
+		cmd.Stdout, cmd.Stderr = logFile, logFile
+	}
+	if err := cmd.Start(); err != nil {
+		log.Println("could not start the dashboard:", err)
+		return nil
+	}
+	return cmd
+}
+
+func waitFor(addr string, limit time.Duration) {
+	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(300 * time.Millisecond) {
+		if c, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
+			c.Close()
+			return
+		}
+	}
 }

@@ -18,6 +18,7 @@
   <nav>
     <a href="/" class="<%= 'here' if here?('/') %>">Home</a>
     <% MODULES.each do |m| %><a href="<%= m[:path] %>" class="<%= 'here' if here?(m[:path]) %>"><%= m[:title] %></a><% end %>
+    <% @menu_addons.to_a.each do |a| %><a href="/addons/<%= h a["id"] %>" class="<%= 'here' if here?("/addons/#{a['id']}") %>"><%= h a["name"] %></a><% end %>
     <a href="/settings" class="<%= 'here' if here?('/settings') %>">Settings</a>
   </nav>
   <div class="status"><span class="led"></span><span>Online</span><span id="clock"><%= Time.now.strftime("%H:%M:%S") %></span></div>

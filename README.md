@@ -17,24 +17,42 @@ place to check on things and act on them. It runs entirely on your own PC.
 
 Screenshots show demo data.
 
+## Install
+
+Download **Winston-Setup.exe** from the
+[latest release](https://github.com/OwainWilliams/Winston/releases/latest)
+and run it. Nothing else needs installing: Ruby is bundled.
+
+- Winston opens in its own window and sits in the system tray.
+- The installer is not code-signed, so Windows shows a "Windows protected your
+  PC" prompt the first time. Choose **More info**, then **Run anyway**.
+- Tick **Start Winston when I sign in** during setup to have it always running.
+
+## Add-ons
+
+Anyone can extend Winston with an add-on: a folder with a small settings file
+and a program in any language that prints JSON. Each add-on gets a home card
+and its own page. See **[docs/ADDONS.md](docs/ADDONS.md)**.
+
 ## How it fits together
 
 - **hub/** (Go) runs each module's checks, keeps history in a local SQLite
-  file and serves a local API on port 7374.
+  file and serves a local API on port 7374. In the installed app it is also
+  the launcher and tray icon.
 - **dashboard/** (Ruby, Sinatra) draws the pages at <http://localhost:7373>.
+- **addons/** holds the example add-ons.
+- **installer/** and **.github/workflows/** build the Windows installer.
 
-## What you need
+## Run from source
 
-- [Go](https://go.dev/dl/) 1.24 or newer
-- [Ruby](https://rubyinstaller.org/) 3.1 or newer (the "with Devkit" installer)
-
-## Run it
+You need [Go](https://go.dev/dl/) 1.24 or newer and
+[Ruby](https://rubyinstaller.org/) 3.1 or newer.
 
 Double-click `start.bat`. The first run builds the hub and installs the gems,
-then opens the dashboard. Set each module up on the Settings page.
+then opens the dashboard. `start.bat demo` runs with pretend data.
 
-- `start.bat demo` runs with pretend data, no accounts needed.
-- `install-startup.bat` makes it start when you sign in to Windows.
+To publish a new installer, push a version tag such as `v1.0.0`; GitHub
+Actions builds it and attaches it to a release.
 
 ## Setting up
 
@@ -51,8 +69,7 @@ then opens the dashboard. Set each module up on the Settings page.
 - Passwords are never saved. The Hive sign-in and GitHub token are stored
   encrypted with Windows data protection in `%APPDATA%\Winston`, next to
   `winston.db`.
-- Both parts listen on this PC only (127.0.0.1). To change the dashboard port,
-  set `WINSTON_PORT` before starting.
+- Both parts listen on this PC only (127.0.0.1).
 
 ## Security
 
@@ -61,6 +78,7 @@ then opens the dashboard. Set each module up on the Settings page.
   in `%APPDATA%\Winston`, encrypted for your Windows account.
 - The hub and dashboard accept connections from this PC only. There is no
   login screen, so do not expose either port to your network or the internet.
+- Add-ons run with your access to the PC. Only switch on ones you trust.
 - Give the GitHub token only the scopes listed above, and revoke it on GitHub
   if you stop using Winston.
 
@@ -70,7 +88,10 @@ Winston is a personal project. It is not affiliated with or endorsed by Hive,
 British Gas or GitHub, and it relies on an unofficial Hive API that may stop
 working at any time. Use it at your own risk.
 
-## Adding a module
+## Adding a built-in module
+
+For most ideas an [add-on](docs/ADDONS.md) is easier. Built-in modules are for
+things that need more, such as a sign-in flow.
 
 Each module is one Go file and one Ruby file, and nothing else needs to know
 about it.

@@ -1,0 +1,5 @@
+{
+  "name": "Disk space",
+  "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "disk-space.ps1"],
+  "every_minutes": 10
+}

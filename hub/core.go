@@ -25,6 +25,8 @@ type Module interface {
 // Summary is what the home page shows for a module.
 type Summary struct {
 	ID       string `json:"id"`
+	Title    string `json:"title,omitempty"` // add-ons only; built-in modules are named by the dashboard
+	Path     string `json:"path,omitempty"`  // add-ons only
 	Headline string `json:"headline"`
 	Detail   string `json:"detail"`
 	Level    string `json:"level"` // "ok", "warn", "bad" or "off" (not set up)

@@ -1,0 +1,8 @@
+{
+  "name": "Hello",
+  "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "hello.ps1"],
+  "every_minutes": 5,
+  "settings": [
+    { "key": "NAME", "label": "Your name" }
+  ]
+}
