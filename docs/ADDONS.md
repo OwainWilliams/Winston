@@ -83,7 +83,7 @@ Two ready-made add-ons are installed with Winston and live in
 [`addons/`](../addons) in this repository:
 
 - **hello**: the smallest useful add-on, with one setting and one button
-- **disk-space**: free space on each drive, with a list and a chart
+- **system**: processor, memory, drives and uptime for this PC, with stats, lists and charts
 
 ## Trying one while developing
 

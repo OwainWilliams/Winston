@@ -24,6 +24,7 @@ type GitHub struct {
 	login    string
 	owners   []string
 	items    []Item
+	hidden   map[string]bool // repos the user has chosen not to see
 	lastPoll time.Time
 	lastErr  string
 }
@@ -46,7 +47,12 @@ type Item struct {
 }
 
 func newGitHub(app *App) *GitHub {
-	g := &GitHub{app: app, token: string(app.loadSecret("github-token"))}
+	g := &GitHub{app: app, token: string(app.loadSecret("github-token")), hidden: map[string]bool{}}
+	var hidden []string
+	json.Unmarshal(app.loadSecret("github-hidden"), &hidden)
+	for _, r := range hidden {
+		g.hidden[r] = true
+	}
 	if app.demo {
 		g.token, g.login, g.owners, g.items = "demo", "you", []string{"you", "your-company"}, demoItems()
 		g.lastPoll = time.Now()
@@ -218,6 +224,17 @@ func (g *GitHub) Poll() {
 	}
 }
 
+// shown returns the items in repos that have not been hidden. Call with the lock held.
+func (g *GitHub) shown() []Item {
+	out := []Item{}
+	for _, it := range g.items {
+		if !g.hidden[it.Repo] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 func (g *GitHub) Summary() Summary {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -228,7 +245,7 @@ func (g *GitHub) Summary() Summary {
 		return Summary{Headline: "Can't reach GitHub", Detail: g.lastErr, Level: "warn"}
 	}
 	var prs, issues, needs int
-	for _, it := range g.items {
+	for _, it := range g.shown() {
 		if it.Kind == "pr" {
 			prs++
 		} else {
@@ -251,15 +268,46 @@ func (g *GitHub) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/github", func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		items := g.items
-		if items == nil {
-			items = []Item{}
+		// Every repo with something open, plus hidden ones, so they can be shown again.
+		count := map[string]int{}
+		for r := range g.hidden {
+			count[r] = 0
 		}
-		out := map[string]any{"connected": g.token != "", "login": g.login, "owners": g.owners, "items": items, "error": g.lastErr}
+		for _, it := range g.items {
+			count[it.Repo]++
+		}
+		type repo struct {
+			Name   string `json:"name"`
+			Open   int    `json:"open"`
+			Hidden bool   `json:"hidden"`
+		}
+		repos := []repo{}
+		for name, n := range count {
+			repos = append(repos, repo{name, n, g.hidden[name]})
+		}
+		sort.Slice(repos, func(i, j int) bool { return strings.ToLower(repos[i].Name) < strings.ToLower(repos[j].Name) })
+		out := map[string]any{"connected": g.token != "", "login": g.login, "owners": g.owners, "items": g.shown(), "repos": repos, "error": g.lastErr}
 		if !g.lastPoll.IsZero() {
 			out["last_poll"] = g.lastPoll.Unix()
 		}
 		reply(w, 200, out)
+	})
+
+	mux.HandleFunc("POST /api/github/hidden", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Hidden []string }
+		json.NewDecoder(r.Body).Decode(&in)
+		data, _ := json.Marshal(in.Hidden)
+		if err := g.app.saveSecret("github-hidden", data); err != nil {
+			fail(w, 500, err)
+			return
+		}
+		g.mu.Lock()
+		g.hidden = map[string]bool{}
+		for _, name := range in.Hidden {
+			g.hidden[name] = true
+		}
+		g.mu.Unlock()
+		reply(w, 200, map[string]bool{"ok": true})
 	})
 
 	mux.HandleFunc("POST /api/github/token", func(w http.ResponseWriter, r *http.Request) {

@@ -170,3 +170,9 @@ dt, dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line-2); } d
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 600px) { .top, main { padding-left: 16px; padding-right: 16px; } h1 { font-size: 32px; } .core { width: 180px; } }
+
+/* Repo filter on the GitHub page */
+.filter summary { cursor: pointer; font: 14px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--cyan); }
+.filter form { margin-top: 14px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; margin-bottom: 14px; }
+.checks label { text-transform: none; letter-spacing: 0; color: var(--text); cursor: pointer; }

@@ -11,6 +11,12 @@ get "/github" do
   erb :"github/index"
 end
 
+# The form sends the repos that are ticked; everything else is hidden.
+post "/github/repos" do
+  hub_do(:post, "/api/github/hidden", { hidden: Array(params[:all]) - Array(params[:show]) })
+  redirect "/github"
+end
+
 post "/github/token" do
   redirect(hub_do(:post, "/api/github/token", { token: params[:token] }) ? "/github" : "/settings#github")
 end

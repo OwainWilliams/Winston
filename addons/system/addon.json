@@ -1,0 +1,5 @@
+{
+  "name": "System",
+  "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "system.ps1"],
+  "every_minutes": 1
+}

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">
   <link rel="stylesheet" href="/style.css">
-  <% if @refresh %><meta http-equiv="refresh" content="60"><% end %>
+  <% if @refresh %><script>setInterval(function () { if (!document.querySelector("details[open]")) location.reload() }, 60000)</script><% end %>
 </head>
 <body>
 <header class="top">

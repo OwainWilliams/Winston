@@ -11,6 +11,20 @@
   </div>
   <p class="summary"><strong><%= @prs.size %></strong> pull requests · <strong><%= @issues.size %></strong> issues<% if needs > 0 %> · <strong class="warn"><%= needs %></strong> waiting for your review<% end %></p>
 </div>
+<% repos = @github["repos"].to_a %>
+<% unless repos.empty? %>
+<details class="card filter">
+  <summary>Repositories: showing <%= repos.count { |r| !r["hidden"] } %> of <%= repos.size %></summary>
+  <form method="post" action="/github/repos">
+    <div class="checks">
+      <% repos.each do |r| %>
+        <label><input type="hidden" name="all[]" value="<%= h r["name"] %>"><input type="checkbox" name="show[]" value="<%= h r["name"] %>" <%= "checked" unless r["hidden"] %>> <%= h r["name"] %> <span class="muted">(<%= r["open"] %>)</span></label>
+      <% end %>
+    </div>
+    <button class="btn">Save</button>
+  </form>
+</details>
+<% end %>
 <% [["Pull requests", @prs], ["Issues", @issues]].each do |title, items| %>
   <section class="card">
     <h2><%= title %></h2>
