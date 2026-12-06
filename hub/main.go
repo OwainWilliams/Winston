@@ -5,6 +5,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -13,6 +14,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -57,7 +60,25 @@ func main() {
 	}
 	addons := newAddons(app)
 
+	// The order of the menu tabs and home cards, as a list of summary ids.
+	var menuMu sync.Mutex
+	var menu []string
+	json.Unmarshal(app.loadSecret("menu-order"), &menu)
+
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/menu", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Order []string }
+		json.NewDecoder(r.Body).Decode(&in)
+		data, _ := json.Marshal(in.Order)
+		if err := app.saveSecret("menu-order", data); err != nil {
+			fail(w, 500, err)
+			return
+		}
+		menuMu.Lock()
+		menu = in.Order
+		menuMu.Unlock()
+		reply(w, 200, map[string]bool{"ok": true})
+	})
 	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, r *http.Request) {
 		out := []Summary{}
 		for _, m := range modules {
@@ -66,6 +87,17 @@ func main() {
 			out = append(out, s)
 		}
 		out = append(out, addons.Summaries()...)
+		// Put them in the order the user chose; anything new goes at the end.
+		menuMu.Lock()
+		place := map[string]int{}
+		for i, id := range menu {
+			place[id] = i + 1
+		}
+		menuMu.Unlock()
+		sort.SliceStable(out, func(i, j int) bool {
+			a, b := place[out[i].ID], place[out[j].ID]
+			return a != 0 && (b == 0 || a < b)
+		})
 		reply(w, 200, map[string]any{"demo": app.demo, "modules": out})
 	})
 	for _, m := range modules {

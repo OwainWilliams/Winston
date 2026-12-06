@@ -5,11 +5,21 @@ helpers do
   def safe_url(url) = url.to_s.match?(%r{\Ahttps?://}) ? url : nil
 end
 
-# The menu shows every add-on that is switched on.
+# The menu shows the built-in modules and every add-on that is switched on,
+# in the order the hub has saved (it sorts the summary the same way).
 before do
-  next if request.path_info.start_with?("/style.css")
+  next if request.path_info.start_with?("/style.css") || request.post?
   @addons = hub_get("/api/addons")
-  @menu_addons = @addons["addons"].select { |a| a["enabled"] }
+  tabs = MODULES.map { |m| { id: m[:id], title: m[:title], path: m[:path] } } +
+         @addons["addons"].select { |a| a["enabled"] }.map { |a| { id: "addon-#{a['id']}", title: a["name"], path: "/addons/#{a['id']}" } }
+  order = hub_get("/api/summary")["modules"].map { |s| s["id"] }
+  @menu = tabs.sort_by.with_index { |t, i| [order.index(t[:id]) || order.size, i] }
+end
+
+# Saves the order after a tab has been dragged.
+post "/menu" do
+  hub(:post, "/api/menu", { order: Array(params[:order]) })
+  204
 end
 
 get "/addons/:id" do

@@ -35,6 +35,7 @@ p { margin: 0; }
 .brand svg { width: 26px; height: 26px; }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 26px; flex-grow: 1; }
 .top nav a { color: var(--muted); padding: 10px 0; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: 15px; border-bottom: 2px solid transparent; }
+.top nav a.dragging { opacity: .4; }
 .top nav a.here { color: var(--cyan); border-color: var(--cyan); text-shadow: var(--glow); }
 .status { display: flex; gap: 10px; align-items: center; font: 14px var(--mono); color: var(--muted); }
 .led { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: var(--glow); animation: pulse 2.4s ease-in-out infinite; }
@@ -173,8 +174,13 @@ dt, dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line-2); } d
 
 /* Repo filter on the GitHub page */
 .filter summary { cursor: pointer; font: 14px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--cyan); }
-.filter form { margin-top: 14px; }
-.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; margin-bottom: 14px; }
-.checks label { text-transform: none; letter-spacing: 0; color: var(--text); cursor: pointer; }
-.checks label { display: flex; align-items: center; gap: 8px; }
-.checks input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--cyan); }
+.filter form { margin-top: 14px; } .filter .btn { margin-top: 10px; }
+.owner { border: 0; border-top: 1px solid var(--line-2); padding: 12px 0 4px; margin: 0; }
+.owner legend { padding: 0 10px 0 0; font: 600 17px var(--head); letter-spacing: .08em; color: #fff; }
+.owner legend .muted { font: 13px var(--mono); margin: 0 8px; }
+.link { background: none; border: 0; padding: 0 4px; font: 13px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--cyan); cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 20px; margin-bottom: 8px; }
+.checks label { display: flex; align-items: center; gap: 8px; min-width: 0; text-transform: none; letter-spacing: 0; color: var(--text); cursor: pointer; }
+.checks label span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checks input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--cyan); }
