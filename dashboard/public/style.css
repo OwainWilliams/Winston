@@ -214,3 +214,4 @@ main.busy { opacity: .6; transition: opacity .2s; cursor: progress; }
 .org .name { font: 600 19px var(--head); letter-spacing: .08em; color: #fff; }
 .org .count { margin-left: auto; min-width: 40px; text-align: center; padding: 3px 10px; font: 15px var(--mono); color: var(--cyan); border: 1px solid var(--line); background: rgba(80, 215, 255, .08); }
 .org .item { margin-left: 30px; }
+.tile.dragging { opacity: .4; }

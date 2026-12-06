@@ -65,14 +65,17 @@
 
   // Every minute, fetch this page again and swap in the new content, without a
   // reload. Skipped while a panel is open or something is being typed or dragged.
-  setInterval(function () {
+  function refresh() {
     var main = document.querySelector("main[data-refresh]");
-    var busy = document.querySelector("details.filter[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-    if (!main || busy || document.hidden) return;
+    if (!main) return;
     fetch(location.href).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
       var fresh = html && new DOMParser().parseFromString(html, "text/html").querySelector("main");
       if (fresh) show(main, fresh);
     }).catch(function () {});
+  }
+  setInterval(function () {
+    var busy = document.querySelector("details.filter[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (!busy && !dragged && !document.hidden) refresh();
   }, 60000);
 
   // Buttons, sliders and forms on a page send their change in the background
@@ -98,23 +101,33 @@
     }).catch(function () { location.reload(); });
   });
 
-  // Drag a tab to move it; the new order is saved straight away.
+  // Drag a tab in the menu, or a card on the home page, to move it. Both share
+  // one order, which is saved straight away.
   var dragged = null;
-  document.querySelectorAll("nav a[data-id]").forEach(function (tab) {
-    tab.addEventListener("dragstart", function () { dragged = tab; tab.classList.add("dragging"); });
-    tab.addEventListener("dragend", function () {
-      tab.classList.remove("dragging"); dragged = null;
-      var body = new URLSearchParams();
-      document.querySelectorAll("nav a[data-id]").forEach(function (t) { body.append("order[]", t.dataset.id); });
-      fetch("/menu", { method: "POST", body: body });
-    });
-    tab.addEventListener("dragover", function (e) {
-      if (!dragged) return;
-      e.preventDefault();
-      if (dragged === tab) return;
-      var box = tab.getBoundingClientRect();
-      tab.parentNode.insertBefore(dragged, e.clientX < box.left + box.width / 2 ? tab : tab.nextSibling);
-    });
+  function sortable(el) { return el && el.closest ? el.closest("[data-id][draggable]") : null; }
+  document.addEventListener("dragstart", function (e) {
+    dragged = sortable(e.target);
+    if (dragged) dragged.classList.add("dragging");
+  });
+  document.addEventListener("dragover", function (e) {
+    var over = sortable(e.target);
+    if (!dragged || !over || over.parentNode !== dragged.parentNode) return;
+    e.preventDefault();
+    if (over === dragged) return;
+    // Step past the one being hovered: after it when coming from before, else before it.
+    var after = dragged.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+    over.parentNode.insertBefore(dragged, after ? over.nextSibling : over);
+  });
+  document.addEventListener("dragend", function () {
+    if (!dragged) return;
+    dragged.classList.remove("dragging");
+    var body = new URLSearchParams(), order = [];
+    dragged.parentNode.querySelectorAll("[data-id][draggable]").forEach(function (t) { order.push(t.dataset.id); body.append("order[]", t.dataset.id); });
+    dragged = null;
+    // Put the menu in the same order, then fetch the page again so everything agrees.
+    var nav = document.querySelector("nav"), last = nav.querySelector("a[href='/settings']");
+    order.forEach(function (id) { var tab = nav.querySelector('[data-id="' + id + '"]'); if (tab) nav.insertBefore(tab, last); });
+    fetch("/menu", { method: "POST", body: body }).then(refresh);
   });
 </script>
 </body>

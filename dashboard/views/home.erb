@@ -21,7 +21,7 @@
 </section>
 <div class="grid">
   <% @cards.each do |c| %>
-    <a class="card rad tile" href="<%= c["path"] %>">
+    <a class="card rad tile" href="<%= c["path"] %>" draggable="true" data-id="<%= h c["id"] %>" title="Drag to reorder">
       <div class="row between"><span class="overline"><%= h c["title"] %></span><span class="badge <%= c["level"] %>"><%= words[c["level"]] %></span></div>
       <span class="headline"><%= h c["headline"] %></span>
       <span class="muted"><%= h c["detail"] %></span>
