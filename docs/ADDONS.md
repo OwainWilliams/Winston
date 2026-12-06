@@ -88,6 +88,9 @@ Three ready-made add-ons are installed with Winston and live in
 
 - **hue**: Philips Hue lights, with pairing, a button on each row and a saved key
 
+Installing a new version of Winston replaces these three with the latest
+copies. To change one, copy its folder under a new name and edit the copy.
+
 ## Trying one while developing
 
 Run your program by hand and check it prints the JSON you expect, then drop

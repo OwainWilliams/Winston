@@ -33,8 +33,14 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "..\dist\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "..\hub\winston.ico"; DestDir: "{app}"; Flags: ignoreversion
-; Example add-ons go in the user's add-ons folder and are never overwritten or removed.
-Source: "..\addons\*"; DestDir: "{userappdata}\Winston\addons"; Flags: recursesubdirs onlyifdoesntexist uninsneveruninstall
+; The bundled add-ons go in the user's add-ons folder and are refreshed on every
+; install. Files an add-on saved for itself (a key, history) are left alone, as
+; are add-ons that did not come with Winston.
+Source: "..\addons\*"; DestDir: "{userappdata}\Winston\addons"; Flags: recursesubdirs ignoreversion uninsneveruninstall
+
+[InstallDelete]
+; Disk space was replaced by the System add-on.
+Type: filesandordirs; Name: "{userappdata}\Winston\addons\disk-space"
 
 [Icons]
 Name: "{group}\Winston"; Filename: "{app}\winston.exe"; IconFilename: "{app}\winston.ico"
