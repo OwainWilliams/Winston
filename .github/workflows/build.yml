@@ -71,7 +71,7 @@ jobs:
           foreach ($id in "hello", "system") {
             Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7374/api/addons/$id/enable" -Body '{"enabled":true}' -ContentType "application/json" | Out-Null
           }
-          $list = (Invoke-RestMethod http://127.0.0.1:7374/api/addons).addons
+          $list = @((Invoke-RestMethod http://127.0.0.1:7374/api/addons).addons | Where-Object { $_.enabled })
           $list | ForEach-Object { "add-on $($_.id): $($_.result.headline) $($_.error)" }
           if ($list.Count -lt 2 -or ($list | Where-Object { $_.error -or -not $_.result })) { throw "An example add-on failed" }
 
