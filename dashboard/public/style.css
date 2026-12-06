@@ -203,3 +203,14 @@ main.busy { opacity: .6; transition: opacity .2s; cursor: progress; }
 .dot { width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); cursor: pointer; }
 .dot:hover, .dot:focus { box-shadow: var(--glow); border-color: #fff; outline: none; }
 .colors input[type=color] { width: 34px; height: 28px; min-height: 0; padding: 2px; margin: 0; cursor: pointer; }
+
+/* Collapsible rows, one per organisation, on the GitHub page */
+.org { border-top: 1px solid var(--line-2); }
+.org summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 4px; cursor: pointer; list-style: none; }
+.org summary::-webkit-details-marker { display: none; }
+.org summary::before { content: "+"; width: 18px; font: 20px var(--mono); color: var(--cyan); }
+.org[open] summary::before { content: "\2212"; }
+.org summary:hover .name { color: var(--cyan); }
+.org .name { font: 600 19px var(--head); letter-spacing: .08em; color: #fff; }
+.org .count { margin-left: auto; min-width: 40px; text-align: center; padding: 3px 10px; font: 15px var(--mono); color: var(--cyan); border: 1px solid var(--line); background: rgba(80, 215, 255, .08); }
+.org .item { margin-left: 30px; }

@@ -31,11 +31,32 @@
   </form>
 </details>
 <% end %>
-<% [["Pull requests", @prs], ["Issues", @issues]].each do |title, items| %>
+<%# One panel each for pull requests and issues, with a collapsible row per organisation.
+    Rows start open when something is waiting for your review; after that Winston
+    remembers how you left each one (see the layout's script). %>
+<% [["Pull requests", "pr", @prs], ["Issues", "issue", @issues]].each do |title, kind, items| %>
   <section class="card">
-    <h2><%= title %></h2>
+    <div class="row between">
+      <h2><%= title %></h2>
+      <% unless items.empty? %>
+        <div>
+          <button type="button" class="link" onclick="this.closest('section').querySelectorAll('details').forEach(function (d) { d.open = true })">Expand all</button>
+          <button type="button" class="link" onclick="this.closest('section').querySelectorAll('details').forEach(function (d) { d.open = false })">Collapse all</button>
+        </div>
+      <% end %>
+    </div>
     <% if items.empty? %><p class="muted">Nothing open.</p><% end %>
-    <% items.each do |i| %>
+    <% items.group_by { |i| i["repo"].split("/").first }.sort_by { |owner, _| owner.downcase }.each do |owner, list| %>
+    <% waiting = list.count { |i| i["needs_you"] } %>
+    <% failing = list.count { |i| i["checks"] == "FAILURE" } %>
+    <details class="org" data-key="github-<%= kind %>-<%= h owner %>" <%= "open" if waiting > 0 %>>
+      <summary>
+        <span class="name"><%= h owner %></span>
+        <% if waiting > 0 %><span class="badge heating"><%= waiting %> need<%= "s" if waiting == 1 %> your review</span><% end %>
+        <% if failing > 0 %><span class="badge bad"><%= failing %> failing</span><% end %>
+        <span class="count" aria-label="<%= list.size %> <%= title.downcase %>"><%= list.size %></span>
+      </summary>
+    <% list.each do |i| %>
       <div class="item">
         <div>
           <a class="title" href="<%= h i["url"] %>" target="_blank" rel="noopener"><%= h i["title"] %></a>
@@ -49,6 +70,8 @@
           <% i["labels"].each do |l| %><span class="badge off"><%= h l %></span><% end %>
         </div>
       </div>
+    <% end %>
+    </details>
     <% end %>
   </section>
 <% end %>

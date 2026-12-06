@@ -28,15 +28,29 @@
   // Keeps the clock in the top bar ticking.
   setInterval(function () { document.getElementById("clock").textContent = new Date().toLocaleTimeString("en-GB"); }, 1000);
 
+  // Collapsible rows with a data-key remember whether they were left open or
+  // closed, on this PC, and are put back that way whenever the page is drawn.
+  function restorePanels() {
+    document.querySelectorAll("details[data-key]").forEach(function (d) {
+      var saved = localStorage.getItem("panel:" + d.dataset.key);
+      if (saved) d.open = saved === "open";
+    });
+  }
+  restorePanels();
+  document.addEventListener("toggle", function (e) {
+    var key = e.target.dataset && e.target.dataset.key;
+    if (key) localStorage.setItem("panel:" + key, e.target.open ? "open" : "closed");
+  }, true);
+
   // Every minute, fetch this page again and swap in the new content, without a
   // reload. Skipped while a panel is open or something is being typed or dragged.
   setInterval(function () {
     var main = document.querySelector("main[data-refresh]");
-    var busy = document.querySelector("details[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    var busy = document.querySelector("details.filter[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (!main || busy || document.hidden) return;
     fetch(location.href).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
       var fresh = html && new DOMParser().parseFromString(html, "text/html").querySelector("main");
-      if (fresh) main.innerHTML = fresh.innerHTML;
+      if (fresh) { main.innerHTML = fresh.innerHTML; restorePanels(); }
     }).catch(function () {});
   }, 60000);
 
@@ -58,6 +72,7 @@
         var fresh = new DOMParser().parseFromString(html, "text/html").querySelector("main");
         if (!fresh) { location.reload(); return; }
         main.innerHTML = fresh.innerHTML;
+        restorePanels();
         main.classList.remove("busy");
       });
     }).catch(function () { location.reload(); });
