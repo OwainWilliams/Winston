@@ -64,6 +64,9 @@ func (h *hiveSource) token() (string, error) {
 	return h.s.IDToken, nil
 }
 
+// Hive's full device list can take well over 15 seconds to arrive.
+var hiveClient = &http.Client{Timeout: 45 * time.Second}
+
 func (h *hiveSource) call(method, path string, body []byte) (*http.Response, error) {
 	tok, err := h.token()
 	if err != nil {
@@ -73,7 +76,7 @@ func (h *hiveSource) call(method, path string, body []byte) (*http.Response, err
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("Authorization", tok)
-	resp, err := httpClient.Do(req)
+	resp, err := hiveClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
