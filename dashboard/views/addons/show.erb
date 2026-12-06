@@ -50,6 +50,18 @@
           </div>
           <div class="tags">
             <% if r["status"] %><span class="badge <%= h r["level"] %>"><%= h r["status"] %></span><% end %>
+            <% if (c = r["colors"]).is_a?(Hash) %>
+              <form method="post" action="/addons/<%= h @addon["id"] %>/run" class="colors">
+                <input type="hidden" name="action" value="<%= h c["id"] %>">
+                <% c["presets"].to_a.each do |o| %><button class="dot" name="input[VALUE]" value="<%= h o["value"] %>" title="<%= h o["label"] %>" aria-label="<%= h o["label"] %> for <%= h r["title"] %>" style="background: <%= hex_color(o["color"]) %>"></button><% end %>
+              </form>
+              <% if c["value"] %>
+                <form method="post" action="/addons/<%= h @addon["id"] %>/run" class="colors">
+                  <input type="hidden" name="action" value="<%= h c["id"] %>">
+                  <input type="color" name="input[VALUE]" value="<%= hex_color(c["value"]) %>" title="Pick any colour" aria-label="<%= h(c["label"] || "Colour") %> for <%= h r["title"] %>" onchange="this.form.requestSubmit()">
+                </form>
+              <% end %>
+            <% end %>
             <% if (s = r["slider"]).is_a?(Hash) %>
               <form method="post" action="/addons/<%= h @addon["id"] %>/run" class="slider">
                 <input type="hidden" name="action" value="<%= h s["id"] %>">

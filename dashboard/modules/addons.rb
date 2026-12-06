@@ -3,6 +3,9 @@
 helpers do
   # Only real web links are turned into links.
   def safe_url(url) = url.to_s.match?(%r{\Ahttps?://}) ? url : nil
+
+  # Colours from an add-on are only used when they are a plain #rrggbb.
+  def hex_color(value) = value.to_s.match?(/\A#\h{6}\z/) ? value : "#ffffff"
 end
 
 # The menu shows the built-in modules and every add-on that is switched on,

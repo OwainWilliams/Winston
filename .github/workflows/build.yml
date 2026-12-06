@@ -116,6 +116,15 @@ jobs:
             $living = (Block (Hue "bri-1") "Rooms").rows | Where-Object { $_.title -eq "Living room" }
             if ($living.slider.value -ne 80) { throw "brightness should now be 80, got $($living.slider.value)" }
 
+            $env:WINSTON_INPUT_VALUE = "#ff0000"
+            $rows = (Block (Hue "color-1") "Rooms").rows
+            $red = ($rows | Where-Object { $_.title -eq "Living room" }).colors.value
+            if ($red -notmatch '^#f[ef]0[0-9a-f]0[0-9a-f]$') { throw "the room should now be red, got $red" }
+            if (($rows | Where-Object { $_.title -eq "Büro" }).colors) { throw "a room with no colour lights should have no colour choice" }
+            $env:WINSTON_INPUT_VALUE = "ct:370"
+            $warm = ((Block (Hue "color-1") "Rooms").rows | Where-Object { $_.title -eq "Living room" }).colors.value
+            if ($warm -ne "#ffd9a0") { throw "the room should now be warm white, got $warm" }
+
             $env:WINSTON_INPUT_NAME = "Abend für zwei"; $env:WINSTON_INPUT_LIGHTS = "1,3"
             $made = (Block (Hue "group-create") "Groups").rows
             if ($made.title -ne "Abend für zwei" -or $made.detail -ne "2 lights") { throw "the new group should be listed" }

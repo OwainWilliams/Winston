@@ -20,6 +20,50 @@ function Call($url, $method = "Get", $body = $null) {
   [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json
 }
 
+# Hue describes a colour as a point (x, y) on a colour chart rather than as red,
+# green and blue. These two turn a web colour like #ff8800 into that and back.
+function ToXY($hex) {
+  $c = 1, 3, 5 | ForEach-Object {
+    $v = [Convert]::ToInt32($hex.Substring($_, 2), 16) / 255
+    if ($v -gt 0.04045) { [math]::Pow(($v + 0.055) / 1.055, 2.4) } else { $v / 12.92 }
+  }
+  $X = $c[0] * 0.4124 + $c[1] * 0.3576 + $c[2] * 0.1805
+  $Y = $c[0] * 0.2126 + $c[1] * 0.7152 + $c[2] * 0.0722
+  $Z = $c[0] * 0.0193 + $c[1] * 0.1192 + $c[2] * 0.9505
+  $sum = $X + $Y + $Z
+  if ($sum -le 0) { return @(0.3227, 0.329) }   # black has no colour, so use white
+  @([math]::Round($X / $sum, 4), [math]::Round($Y / $sum, 4))
+}
+function ToHex($xy) {
+  $x = [double]$xy[0]; $y = [double]$xy[1]
+  if ($y -le 0) { return "#ffffff" }
+  $X = $x / $y; $Z = (1 - $x - $y) / $y
+  $c = @(($X * 3.2406 - 1.5372 - $Z * 0.4986), (-$X * 0.9689 + 1.8758 + $Z * 0.0415), ($X * 0.0557 - 0.2040 + $Z * 1.0570))
+  $c = $c | ForEach-Object { [math]::Max(0, $_) }
+  $top = ($c | Measure-Object -Maximum).Maximum
+  if ($top -le 0) { return "#ffffff" }
+  $parts = $c | ForEach-Object {
+    $v = $_ / $top
+    $v = if ($v -le 0.0031308) { 12.92 * $v } else { 1.055 * [math]::Pow($v, 1 / 2.4) - 0.055 }
+    "{0:x2}" -f [int][math]::Round([math]::Min(1, [math]::Max(0, $v)) * 255)
+  }
+  "#" + ($parts -join "")
+}
+# Shades of white are set by warmth instead. The numbers are Hue's own scale.
+$whites = @(
+  @{ label = "Warm white"; value = "ct:370"; color = "#ffd9a0" },
+  @{ label = "Cool white"; value = "ct:233"; color = "#fff4e5" },
+  @{ label = "Daylight"; value = "ct:153"; color = "#e8f1ff" }
+)
+$shades = @(
+  @{ label = "Red"; value = "#ff3b30"; color = "#ff3b30" },
+  @{ label = "Orange"; value = "#ff9500"; color = "#ff9500" },
+  @{ label = "Green"; value = "#34c759"; color = "#34c759" },
+  @{ label = "Blue"; value = "#2f6bff"; color = "#2f6bff" },
+  @{ label = "Purple"; value = "#af52de"; color = "#af52de" },
+  @{ label = "Pink"; value = "#ff5fa2"; color = "#ff5fa2" }
+)
+
 # 1. Find the bridge: the setting, then the one found last time, then Hue's lookup service.
 $bridge = $env:WINSTON_SETTING_BRIDGE
 if (-not $bridge -and (Test-Path $bridgeFile)) { $bridge = (Get-Content $bridgeFile -Raw).Trim() }
@@ -105,6 +149,12 @@ try {
       $change = @($id, @{ on = $true; bri = [int][math]::Round($pct * 2.54) })
     }
   }
+  if ($action -match '^color-(\d+)$') {
+    $id = $Matches[1]
+    $pick = "$env:WINSTON_INPUT_VALUE"
+    if ($pick -match '^#[0-9a-fA-F]{6}$') { $change = @($id, @{ on = $true; xy = @(ToXY $pick) }) }
+    elseif ($pick -match '^ct:(\d{3})$') { $change = @($id, @{ on = $true; ct = [int]$Matches[1] }) }
+  }
   if ($change) {
     Call "$api/$key/groups/$($change[0])/action" "Put" ($change[1] | ConvertTo-Json -Compress) | Out-Null
     Start-Sleep -Milliseconds 400   # give the bulbs a moment before reading them back
@@ -158,6 +208,13 @@ foreach ($g in $groups.PSObject.Properties) {
   $row.actions = @(if ($on) { @{ id = "off-$($g.Name)"; label = "Turn off" } } else { @{ id = "on-$($g.Name)"; label = "Turn on" } })
   if ($null -ne $group.action.bri) {
     $row.slider = @{ id = "bri-$($g.Name)"; label = "Brightness"; value = [int][math]::Max(1, [math]::Round($group.action.bri / 2.54)) }
+  }
+  # Colour lights get the full choice; lights that only do whites get the whites.
+  if ($null -ne $group.action.xy) {
+    $now = if ($group.action.colormode -eq "ct") { "#ffd9a0" } else { ToHex $group.action.xy }
+    $row.colors = @{ id = "color-$($g.Name)"; label = "Colour"; value = $now; presets = @($whites + $shades) }
+  } elseif ($null -ne $group.action.ct) {
+    $row.colors = @{ id = "color-$($g.Name)"; label = "Colour"; presets = $whites }
   }
   if ($isRoom) {
     if ($on) { $lit += $group.name }

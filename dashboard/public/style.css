@@ -197,3 +197,9 @@ dt, dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line-2); } d
 .slider input:focus { box-shadow: none; outline: 2px solid var(--cyan); outline-offset: 4px; }
 .label { font: 13px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 main.busy { opacity: .6; transition: opacity .2s; cursor: progress; }
+
+/* Colour choices on add-on rows */
+.colors { display: flex; align-items: center; gap: 6px; margin: 0 6px 0 0; }
+.dot { width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); cursor: pointer; }
+.dot:hover, .dot:focus { box-shadow: var(--glow); border-color: #fff; outline: none; }
+.colors input[type=color] { width: 34px; height: 28px; min-height: 0; padding: 2px; margin: 0; cursor: pointer; }
