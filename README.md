@@ -40,7 +40,7 @@ and its own page. See **[docs/ADDONS.md](docs/ADDONS.md)**.
   file and serves a local API on port 7374. In the installed app it is also
   the launcher and tray icon.
 - **dashboard/** (Ruby, Sinatra) draws the pages at <http://localhost:7373>.
-- **addons/** holds the example add-ons.
+- **addons/** holds the add-ons that come with Winston: Hello, System and Hue lights.
 - **installer/** and **.github/workflows/** build the Windows installer.
 
 ## Run from source

@@ -1,0 +1,8 @@
+{
+  "name": "Hue lights",
+  "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "hue.ps1"],
+  "every_minutes": 1,
+  "settings": [
+    { "key": "BRIDGE", "label": "Bridge IP address (leave empty to find it automatically)" }
+  ]
+}

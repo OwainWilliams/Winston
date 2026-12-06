@@ -59,7 +59,8 @@ One JSON object on standard output. Only `headline` is required.
   "blocks": [
     { "type": "stats", "title": "Totals", "items": [{ "label": "Drives", "value": "2" }] },
     { "type": "list", "title": "Drives", "rows": [
-      { "title": "Drive C:", "detail": "180 GB free of 476 GB", "status": "38% free", "level": "ok", "url": "https://example.com" }
+      { "title": "Drive C:", "detail": "180 GB free of 476 GB", "status": "38% free", "level": "ok", "url": "https://example.com",
+        "action": { "id": "clean-c", "label": "Clean up" } }
     ] },
     { "type": "chart", "title": "Free space", "unit": "%", "points": [{ "label": "C:", "value": 38 }] },
     { "type": "text", "text": "Any plain text." }
@@ -72,18 +73,20 @@ One JSON object on standard output. Only `headline` is required.
 | `headline`, `detail` | The home card and the top of the page. |
 | `level` | `ok`, `warn` or `bad`. Sets the status chip and counts towards the alerts on the home screen. |
 | `actions` | Buttons on the page. Clicking one runs your program again with `WINSTON_ACTION` set to its `id`. |
-| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip and link), `chart` (bars) and `text`. Each can have a `title`. |
+| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip, link and `action` button, which works like the ones in `actions`), `chart` (bars) and `text`. Each can have a `title`. |
 
 If the program fails, prints something that is not JSON, or takes too long,
 Winston shows the problem on the card and keeps the last good result.
 
 ## Examples
 
-Two ready-made add-ons are installed with Winston and live in
+Three ready-made add-ons are installed with Winston and live in
 [`addons/`](../addons) in this repository:
 
 - **hello**: the smallest useful add-on, with one setting and one button
 - **system**: processor, memory, drives and uptime for this PC, with stats, lists and charts
+
+- **hue**: Philips Hue lights, with pairing, a button on each row and a saved key
 
 ## Trying one while developing
 

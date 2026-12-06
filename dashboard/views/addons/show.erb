@@ -29,7 +29,10 @@
             <% if (url = safe_url(r["url"])) %><a class="title" href="<%= h url %>" target="_blank" rel="noopener"><%= h r["title"] %></a><% else %><span class="title"><%= h r["title"] %></span><% end %>
             <div class="muted"><%= h r["detail"] %></div>
           </div>
-          <% if r["status"] %><span class="badge <%= h r["level"] %>"><%= h r["status"] %></span><% end %>
+          <div class="tags">
+            <% if r["status"] %><span class="badge <%= h r["level"] %>"><%= h r["status"] %></span><% end %>
+            <% if r["action"].is_a?(Hash) %><form method="post" action="/addons/<%= h @addon["id"] %>/run"><button name="action" value="<%= h r["action"]["id"] %>"><%= h r["action"]["label"] %></button></form><% end %>
+          </div>
         </div>
       <% end %>
     <% when "chart" %>
