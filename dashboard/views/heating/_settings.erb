@@ -2,10 +2,10 @@
 <% if @demo %>
   <p class="lead">Demo mode is showing a pretend house.</p>
 <% elsif st["connected"] %>
-  <p class="lead">Winston is connected to Hive and checks your heating every 60 seconds.</p>
+  <p class="lead">Winston is connected to Hive and checks your heating every 3 minutes.</p>
   <form method="post" action="/heating/disconnect"><button class="btn outline">Disconnect from Hive</button></form>
 <% else %>
-  <p class="lead">Winston signs in to Hive from this PC, then checks your thermostat and radiators every 60 seconds.</p>
+  <p class="lead">Winston signs in to Hive from this PC, then checks your thermostat and radiators every 3 minutes.</p>
   <div class="cols">
     <section class="card">
       <h3><span class="num">1</span> Sign in</h3>

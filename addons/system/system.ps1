@@ -2,7 +2,12 @@
 $os = Get-CimInstance Win32_OperatingSystem
 $chips = @(Get-CimInstance Win32_Processor)
 
-$cpu = [int][math]::Round(($chips | Measure-Object LoadPercentage -Average).Average)
+# Windows keeps a running processor figure that is quick to read. If it is
+# missing on this PC, ask each processor instead, which takes about a second.
+$cpu = $null
+try { $cpu = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime } catch { }
+if ($null -eq $cpu) { $cpu = ($chips | Measure-Object LoadPercentage -Average).Average }
+$cpu = [int][math]::Round($cpu)
 $memTotal = $os.TotalVisibleMemorySize / 1MB   # the values are in KB, so this gives GB
 $memUsed = $memTotal - ($os.FreePhysicalMemory / 1MB)
 $mem = [int][math]::Round($memUsed / $memTotal * 100)

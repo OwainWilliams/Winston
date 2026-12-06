@@ -1,3 +1,8 @@
+/* Fonts are bundled, so Winston looks right offline and starts without waiting on the internet. */
+@font-face { font-family: Rajdhani; font-weight: 500; font-display: swap; src: url(/fonts/rajdhani-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: Rajdhani; font-weight: 600; font-display: swap; src: url(/fonts/rajdhani-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: Rajdhani; font-weight: 700; font-display: swap; src: url(/fonts/rajdhani-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Share Tech Mono"; font-weight: 400; font-display: swap; src: url(/fonts/share-tech-mono-latin-400-normal.woff2) format("woff2"); }
 /* Winston: a dark heads-up display. One accent (cyan) for healthy, amber for attention, red for trouble. */
 :root {
   --bg: #050b14; --panel: rgba(16, 38, 60, .55); --panel-2: rgba(8, 20, 34, .7);

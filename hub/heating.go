@@ -43,8 +43,10 @@ func newHeating(app *App) *Heating {
 	return h
 }
 
-func (h *Heating) ID() string           { return "heating" }
-func (h *Heating) Every() time.Duration { return time.Minute }
+func (h *Heating) ID() string { return "heating" }
+
+// Hive is slow to answer, and rooms change slowly. A change made here is read back straight away.
+func (h *Heating) Every() time.Duration { return 3 * time.Minute }
 
 func (h *Heating) saveSession(s *Session) {
 	plain, _ := json.Marshal(s)

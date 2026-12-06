@@ -100,6 +100,7 @@ jobs:
           }
           function Block($r, $title) { $r.blocks | Where-Object { $_.title -eq $title } }
           trap { "::error title=Hue test::$_ // $script:last"; exit 1 }
+          $env:WINSTON_STRICT = "1"   # fail rather than fall back to the slow certificate helper
           # An old bridge (plain HTTP), a new one (HTTPS, own certificate), then nothing there at all.
           foreach ($bridge in "127.0.0.1:8099", "127.0.0.1:8443") {
             $env:WINSTON_SETTING_BRIDGE = $bridge
@@ -124,7 +125,8 @@ jobs:
             if ((Hue "group-create").level -ne "warn") { throw "a group with no lights should be refused" }
 
             if ((Hue "all-off").headline -ne "0 of 3 lights on") { throw "all off did not work" }
-            Remove-Item addons\hue\key.txt
+            if ((Get-Content addons\hue\scheme.txt -Raw).Trim() -notlike "http* $bridge") { throw "the working scheme should be remembered" }
+            Remove-Item addons\hue\key.txt, addons\hue\scheme.txt
           }
           $env:WINSTON_SETTING_BRIDGE = "127.0.0.1:8098"
           if ((Hue "pair").headline -ne "Can't reach the bridge") { throw "should say the bridge can't be reached" }

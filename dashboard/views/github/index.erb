@@ -19,7 +19,7 @@
     <% repos.group_by { |r| r["name"].split("/").first }.each do |owner, list| %>
       <fieldset class="owner">
         <legend><%= h owner %> <span class="muted"><%= list.count { |r| !r["hidden"] } %> of <%= list.size %></span>
-          <button type="button" class="link" data-tick="1">All</button> <button type="button" class="link" data-tick="">None</button></legend>
+          <button type="button" class="link" onclick="var on = true; this.closest('.owner').querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = on })">All</button> <button type="button" class="link" onclick="var on = false; this.closest('.owner').querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = on })">None</button></legend>
         <div class="checks">
           <% list.each do |r| %>
             <label><input type="hidden" name="all[]" value="<%= h r["name"] %>"><input type="checkbox" name="show[]" value="<%= h r["name"] %>" <%= "checked" unless r["hidden"] %>><span><%= h r["name"].split("/", 2).last %></span> <span class="muted"><%= r["open"] %></span></label>
@@ -29,13 +29,6 @@
     <% end %>
     <button class="btn">Save</button>
   </form>
-  <script>
-    document.querySelectorAll(".owner [data-tick]").forEach(function (b) {
-      b.onclick = function () {
-        b.closest(".owner").querySelectorAll("input[type=checkbox]").forEach(function (c) { c.checked = !!b.dataset.tick })
-      }
-    })
-  </script>
 </details>
 <% end %>
 <% [["Pull requests", @prs], ["Issues", @issues]].each do |title, items| %>

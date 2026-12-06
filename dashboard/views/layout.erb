@@ -4,11 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Winston</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/style.css">
-  <% if @refresh %><script>setInterval(function () { if (!document.querySelector("details[open]")) location.reload() }, 60000)</script><% end %>
 </head>
 <body>
 <header class="top">
@@ -23,13 +20,25 @@
   </nav>
   <div class="status"><span class="led"></span><span>Online</span><span id="clock"><%= Time.now.strftime("%H:%M:%S") %></span></div>
 </header>
-<main>
+<main<%= ' data-refresh' if @refresh %>>
   <% if @notice %><p class="alert" role="alert"><%= h @notice %></p><% end %>
   <%= yield %>
 </main>
 <script>
   // Keeps the clock in the top bar ticking.
   setInterval(function () { document.getElementById("clock").textContent = new Date().toLocaleTimeString("en-GB"); }, 1000);
+
+  // Every minute, fetch this page again and swap in the new content, without a
+  // reload. Skipped while a panel is open or something is being typed or dragged.
+  setInterval(function () {
+    var main = document.querySelector("main[data-refresh]");
+    var busy = document.querySelector("details[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (!main || busy || document.hidden) return;
+    fetch(location.href).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
+      var fresh = html && new DOMParser().parseFromString(html, "text/html").querySelector("main");
+      if (fresh) main.innerHTML = fresh.innerHTML;
+    }).catch(function () {});
+  }, 60000);
 
   // Drag a tab to move it; the new order is saved straight away.
   var dragged = null;

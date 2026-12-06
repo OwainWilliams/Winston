@@ -34,29 +34,52 @@ if (-not $bridge) { Finish "No bridge found" "Type your bridge's IP address in S
 # Newer bridges only answer over HTTPS, with a certificate Windows does not know,
 # so accept the bridge's certificate. Older ones may only answer over plain HTTP.
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-Add-Type @"
+try {
+  # A ready-made "yes" answer for the certificate question. Quick to build.
+  $E = [Linq.Expressions.Expression]
+  $inputs = [Linq.Expressions.ParameterExpression[]]@(
+    $E::Parameter([object]), $E::Parameter([Security.Cryptography.X509Certificates.X509Certificate]),
+    $E::Parameter([Security.Cryptography.X509Certificates.X509Chain]), $E::Parameter([Net.Security.SslPolicyErrors]))
+  [Net.ServicePointManager]::ServerCertificateValidationCallback =
+    $E::Lambda([Net.Security.RemoteCertificateValidationCallback], $E::Constant($true), $inputs).Compile()
+} catch {
+  if ($env:WINSTON_STRICT) { throw }
+  # The same thing the slower way, for a PC where the quick way is not available.
+  Add-Type @"
 using System.Net; using System.Security.Cryptography.X509Certificates;
 public class HueBridgeTrust : ICertificatePolicy {
   public bool CheckValidationResult(ServicePoint a, X509Certificate b, WebRequest c, int d) { return true; }
 }
 "@
-[Net.ServicePointManager]::CertificatePolicy = New-Object HueBridgeTrust
+  [Net.ServicePointManager]::CertificatePolicy = New-Object HueBridgeTrust
+}
 
+# Remember which of the two worked, so later runs go straight there.
+$schemeFile = Join-Path $PSScriptRoot "scheme.txt"
 $api = $null
-$why = ""
-foreach ($scheme in "https", "http") {
-  try { Call "${scheme}://$bridge/api/config" | Out-Null; $api = "${scheme}://$bridge/api"; break } catch { $why = $_.Exception.Message }
+if (Test-Path $schemeFile) {
+  $saved = (Get-Content $schemeFile -Raw).Trim() -split " "
+  if ($saved.Count -eq 2 -and $saved[1] -eq $bridge -and $saved[0] -match '^https?$') { $api = "$($saved[0])://$bridge/api" }
 }
 if (-not $api) {
-  Remove-Item $bridgeFile -ErrorAction SilentlyContinue
-  Finish "Can't reach the bridge" "Tried $bridge and got: $why" "warn" @()
+  $why = ""
+  foreach ($scheme in "https", "http") {
+    try { Call "${scheme}://$bridge/api/config" | Out-Null; $api = "${scheme}://$bridge/api"; Set-Content $schemeFile "$scheme $bridge"; break } catch { $why = $_.Exception.Message }
+  }
+  if (-not $api) {
+    Remove-Item $bridgeFile -ErrorAction SilentlyContinue
+    Finish "Can't reach the bridge" "Tried $bridge and got: $why" "warn" @()
+  }
 }
 
 # 2. Pair: the bridge hands out a key if its button was pressed in the last 30 seconds.
 if ($action -eq "pair") {
   try {
     $reply = @(Call $api "Post" '{"devicetype":"winston#pc"}')[0]
-  } catch { Finish "Pairing failed" "The bridge said: $($_.Exception.Message)" "warn" $pair }
+  } catch {
+    Remove-Item $schemeFile -ErrorAction SilentlyContinue
+    Finish "Pairing failed" "The bridge said: $($_.Exception.Message)" "warn" $pair
+  }
   if (-not $reply.success) { Finish "Not paired" "Press the round button on the bridge first, then choose Pair within 30 seconds" "warn" $pair }
   ConvertTo-SecureString $reply.success.username -AsPlainText -Force | ConvertFrom-SecureString | Set-Content $keyFile
 }
@@ -84,7 +107,7 @@ try {
   }
   if ($change) {
     Call "$api/$key/groups/$($change[0])/action" "Put" ($change[1] | ConvertTo-Json -Compress) | Out-Null
-    Start-Sleep -Milliseconds 700   # give the bulbs a moment before reading them back
+    Start-Sleep -Milliseconds 400   # give the bulbs a moment before reading them back
   }
 
   if ($action -eq "group-create") {
@@ -109,6 +132,8 @@ try {
   $groups = Call "$api/$key/groups"
   $lights = Call "$api/$key/lights"
 } catch {
+  # Forget where the bridge was, so the next run looks for it afresh.
+  Remove-Item $schemeFile, $bridgeFile -ErrorAction SilentlyContinue
   Finish "The bridge stopped answering" "$($_.Exception.Message)" "warn" @()
 }
 # When the bridge refuses the key it answers with a list holding an error.
