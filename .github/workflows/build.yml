@@ -94,10 +94,12 @@ jobs:
           function Hue($action) {
             $env:WINSTON_ACTION = $action
             $out = powershell -NoProfile -ExecutionPolicy Bypass -File addons\hue\hue.ps1 | Out-String
-            "[$env:WINSTON_SETTING_BRIDGE $action] $($out -replace '\s+', ' ')" | Write-Host
+            $script:last = "[$env:WINSTON_SETTING_BRIDGE $action] $($out -replace '\s+', ' ')"
+            $script:last | Write-Host
             $out | ConvertFrom-Json
           }
           function Block($r, $title) { $r.blocks | Where-Object { $_.title -eq $title } }
+          trap { "::error title=Hue test::$_ // $script:last"; exit 1 }
           # An old bridge (plain HTTP), a new one (HTTPS, own certificate), then nothing there at all.
           foreach ($bridge in "127.0.0.1:8099", "127.0.0.1:8443") {
             $env:WINSTON_SETTING_BRIDGE = $bridge
