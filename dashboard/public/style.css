@@ -35,7 +35,7 @@ p { margin: 0; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* Top bar */
-.top { display: flex; flex-wrap: wrap; gap: 10px 36px; align-items: center; padding: 12px 40px; border-bottom: 1px solid var(--line); background: rgba(5, 11, 20, .85); position: sticky; top: 0; z-index: 2; }
+.top { display: flex; flex-wrap: wrap; gap: 10px 36px; align-items: center; padding: 12px 40px; border-bottom: 1px solid var(--line); background: #050b14; position: sticky; top: 0; z-index: 2; }
 .brand { display: flex; align-items: center; gap: 10px; font: 700 22px var(--head); letter-spacing: .3em; text-transform: uppercase; color: #fff; text-shadow: var(--glow); }
 .brand svg { width: 26px; height: 26px; }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 26px; flex-grow: 1; }
@@ -196,3 +196,4 @@ dt, dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line-2); } d
 .slider input { width: 150px; min-height: 0; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--cyan); cursor: pointer; }
 .slider input:focus { box-shadow: none; outline: 2px solid var(--cyan); outline-offset: 4px; }
 .label { font: 13px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+main.busy { opacity: .6; transition: opacity .2s; cursor: progress; }

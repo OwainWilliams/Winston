@@ -40,6 +40,29 @@
     }).catch(function () {});
   }, 60000);
 
+  // Buttons, sliders and forms on a page send their change in the background
+  // and swap in the result, so the page does not reload or jump to the top.
+  // If the answer belongs to a different page, go there as normal.
+  document.addEventListener("submit", function (e) {
+    var form = e.target, main = document.querySelector("main[data-refresh]");
+    if (!main || !main.contains(form) || form.getAttribute("method") !== "post") return;
+    e.preventDefault();
+    var body = new URLSearchParams(new FormData(form));
+    if (e.submitter && e.submitter.name) body.append(e.submitter.name, e.submitter.value);
+    main.classList.add("busy");
+    // getAttribute, because a field named "action" hides form.action
+    fetch(form.getAttribute("action"), { method: "POST", body: body }).then(function (r) {
+      var there = new URL(r.url);
+      if (there.pathname !== location.pathname) { location.href = r.url; return; }
+      return r.text().then(function (html) {
+        var fresh = new DOMParser().parseFromString(html, "text/html").querySelector("main");
+        if (!fresh) { location.reload(); return; }
+        main.innerHTML = fresh.innerHTML;
+        main.classList.remove("busy");
+      });
+    }).catch(function () { location.reload(); });
+  });
+
   // Drag a tab to move it; the new order is saved straight away.
   var dragged = null;
   document.querySelectorAll("nav a[data-id]").forEach(function (tab) {
