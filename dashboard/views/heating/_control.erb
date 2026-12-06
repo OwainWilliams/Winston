@@ -1,0 +1,40 @@
+<section class="card dark control">
+  <div class="row between">
+    <span class="overline"><%= h label %></span>
+    <span class="badge <%= state_of(d).downcase %>"><%= state_of(d) %></span>
+  </div>
+  <% frac = ->(v) { [[(v - 5) / 27.0, 0].max, 1].min } %>
+  <% angle = (135 + 270 * frac[d["target"]]) * Math::PI / 180 %>
+  <div class="gauge">
+    <svg viewBox="0 0 120 120" role="img" aria-label="Now <%= deg d["temp"] %>, target <%= deg d["target"] %>, on a scale from 5 to 32 degrees">
+      <g transform="rotate(135 60 60)">
+        <circle class="ticks" cx="60" cy="60" r="40" stroke-dashoffset="0.5"/>
+        <circle class="track" cx="60" cy="60" r="52" stroke-dasharray="245 400"/>
+        <circle class="value" cx="60" cy="60" r="52" stroke-dasharray="<%= (245 * frac[d["temp"]]).round(1) %> 400"/>
+      </g>
+      <% unless d["mode"] == "OFF" %><circle class="mark" cx="<%= (60 + 52 * Math.cos(angle)).round(1) %>" cy="<%= (60 + 52 * Math.sin(angle)).round(1) %>" r="4"/><% end %>
+    </svg>
+    <div class="read"><strong><%= deg d["temp"] %></strong><span class="soft">now</span></div>
+  </div>
+  <div class="setpoint">
+    <div><span class="soft">Target</span><strong><%= d["mode"] == "OFF" ? "Off" : deg(d["target"]) %></strong></div>
+    <form method="post" action="/heating/devices/<%= h d["id"] %>/target">
+      <button name="target" value="<%= d["target"] - 0.5 %>" aria-label="Lower target by half a degree" <%= 'disabled' if d["target"] <= 5 %>>−</button>
+      <button name="target" value="<%= [d["target"], 5].max + 0.5 %>" aria-label="Raise target by half a degree" <%= 'disabled' if d["target"] >= 32 %>>+</button>
+    </form>
+  </div>
+  <form method="post" action="/heating/devices/<%= h d["id"] %>/mode" class="modes">
+    <% MODES.each do |value, name| %>
+      <button name="mode" value="<%= value %>" class="<%= 'on' if d["mode"] == value %>" <%= 'aria-pressed="true"' if d["mode"] == value %>><%= name %></button>
+    <% end %>
+  </form>
+  <div class="row between bottom">
+    <% if d["mode"] == "BOOST" %>
+      <span class="soft">Boost on, <%= d["boost_mins"] %> min left. Pick a mode to stop it.</span>
+    <% else %>
+      <% nxt = (d["schedule"] || []).drop_while { |s| !s["now"] }[1] %>
+      <span class="soft"><%= nxt && d["mode"] == "SCHEDULE" ? "Schedule changes to #{deg nxt['target']} at #{nxt['start']}" : "Changes are sent to Hive straight away" %></span>
+      <form method="post" action="/heating/devices/<%= h d["id"] %>/boost"><button class="lime">Boost 30 min</button></form>
+    <% end %>
+  </div>
+</section>

@@ -1,0 +1,28 @@
+<% gh = hub_get("/api/github") %>
+<% if @demo %>
+  <p class="lead">Demo mode is showing pretend pull requests and issues.</p>
+<% elsif gh["connected"] %>
+  <p class="lead">Connected as <strong><%= h gh["login"] %></strong>, covering <%= h gh["owners"].to_a.join(", ") %>. Checked every 5 minutes.</p>
+  <form method="post" action="/github/disconnect"><button class="btn outline">Disconnect from GitHub</button></form>
+<% else %>
+  <div class="cols">
+    <section class="card">
+      <h3>Add a GitHub token</h3>
+      <form method="post" action="/github/token" class="stack">
+        <label for="gh-token">Personal access token</label>
+        <input id="gh-token" name="token" type="password" autocomplete="off" required>
+        <p class="muted">Kept encrypted on this PC and sent only to GitHub.</p>
+        <button class="btn">Connect GitHub</button>
+      </form>
+    </section>
+    <section class="card">
+      <h3>How to make one</h3>
+      <ol>
+        <li>On GitHub, open Settings, Developer settings, Personal access tokens, Tokens (classic).</li>
+        <li>Generate a token with the <code>repo</code> and <code>read:org</code> scopes.</li>
+        <li>If an organisation uses single sign-on, choose Configure SSO next to the token and authorise it.</li>
+      </ol>
+      <p class="muted">Winston then covers your own repositories and every organisation you belong to.</p>
+    </section>
+  </div>
+<% end %>

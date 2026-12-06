@@ -1,0 +1,35 @@
+<% unless @github["connected"] %>
+  <h1>GitHub</h1>
+  <p class="lead">Winston is not connected to GitHub yet. <a href="/settings#github">Add a token in Settings</a> to see your pull requests and issues.</p>
+<% else %>
+<% if !@github["error"].to_s.empty? %><p class="alert" role="alert">GitHub said: <%= h @github["error"] %></p><% end %>
+<% needs = @prs.count { |i| i["needs_you"] } %>
+<div class="row between wrap">
+  <div>
+    <div class="overline blue"><%= h @github["owners"].to_a.join(" · ") %> · updated <%= ago @github["last_poll"] %></div>
+    <h1>GitHub</h1>
+  </div>
+  <p class="summary"><strong><%= @prs.size %></strong> pull requests · <strong><%= @issues.size %></strong> issues<% if needs > 0 %> · <strong class="warn"><%= needs %></strong> waiting for your review<% end %></p>
+</div>
+<% [["Pull requests", @prs], ["Issues", @issues]].each do |title, items| %>
+  <section class="card">
+    <h2><%= title %></h2>
+    <% if items.empty? %><p class="muted">Nothing open.</p><% end %>
+    <% items.each do |i| %>
+      <div class="item">
+        <div>
+          <a class="title" href="<%= h i["url"] %>" target="_blank" rel="noopener"><%= h i["title"] %></a>
+          <div class="muted"><%= h i["repo"] %> #<%= i["number"] %> · by <%= i["mine"] ? "you" : h(i["author"]) %> · updated <%= ago i["updated"] %><% if i["comments"] > 0 %> · <%= i["comments"] %> comment<%= "s" unless i["comments"] == 1 %><% end %></div>
+        </div>
+        <div class="tags">
+          <% if i["needs_you"] %><span class="badge heating">Your review requested</span><% end %>
+          <% if i["draft"] %><span class="badge off">Draft</span><% end %>
+          <% if (r = REVIEW[i["review"]]) && !i["needs_you"] %><span class="badge <%= r[1] %>"><%= r[0] %></span><% end %>
+          <% if (c = CHECKS[i["checks"]]) %><span class="badge <%= c[1] %>"><%= c[0] %></span><% end %>
+          <% i["labels"].each do |l| %><span class="badge off"><%= h l %></span><% end %>
+        </div>
+      </div>
+    <% end %>
+  </section>
+<% end %>
+<% end %>

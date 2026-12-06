@@ -1,0 +1,46 @@
+<% heating = @radiators.count { |d| d["heating"] } %>
+<% low = @devices.count { |d| (0...20).cover?(d["battery"]) } %>
+<% unless @heating["connected"] %>
+  <h1>Heating</h1>
+  <p class="lead">Winston is not connected to Hive yet. <a href="/settings#heating">Connect your Hive account</a> to see your thermostat and radiators.</p>
+<% else %>
+<% if !@heating["error"].to_s.empty? %><p class="alert" role="alert">Last check failed: <%= h @heating["error"] %></p><% end %>
+<div class="row between wrap">
+  <div>
+    <div class="overline blue">Updated <%= ago @heating["last_poll"] %></div>
+    <h1>Heating</h1>
+  </div>
+  <p class="summary"><strong><%= heating %> of <%= @radiators.size %></strong> radiators heating<% if low > 0 %> · <strong class="warn"><%= low %></strong> battery low<% end %></p>
+</div>
+
+<div class="cols">
+  <% if @thermostat %>
+    <%= partial "heating/_control", d: @thermostat, label: "Thermostat · #{@thermostat['name']}" %>
+  <% end %>
+  <% if @main %>
+  <section class="card wide">
+    <div class="row between wrap">
+      <h2><%= h @main["name"] %>, last 24 hours</h2>
+      <div class="legend"><span class="k">Temperature</span><span class="k k-target">Target</span><span class="k k-boiler">Heating on</span></div>
+    </div>
+    <%= line_chart(@history) %>
+  </section>
+  <% end %>
+</div>
+
+<h2 class="serif">Radiators</h2>
+<% if @radiators.empty? %><p class="muted">Hive did not report any radiator valves on this account.</p><% end %>
+<div class="grid">
+  <% @radiators.each do |d| %>
+    <a class="card rad" href="/heating/room/<%= h d["id"] %>">
+      <div class="row between"><h3><%= h d["name"] %></h3><span class="badge <%= state_of(d).downcase %>"><%= state_of(d) %></span></div>
+      <div class="row base"><span class="big"><%= deg d["temp"] %></span><span><%= d["mode"] == "OFF" ? "Frost protection only" : "Target #{deg d['target']}" %></span></div>
+      <div class="meta">
+        <% if d["battery"] >= 0 %><span class="<%= 'warn' if d["battery"] < 20 %>">Battery <%= d["battery"] %>%<%= ", replace soon" if d["battery"] < 20 %></span><% end %>
+        <span>Signal <%= signal_word d["signal"] %></span>
+        <span><%= MODES[d["mode"]] || "Boost" %></span>
+      </div>
+    </a>
+  <% end %>
+</div>
+<% end %>

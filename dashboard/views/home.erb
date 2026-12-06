@@ -1,0 +1,30 @@
+<% hour = Time.now.hour %>
+<% attention = @cards.count { |c| %w[warn bad].include?(c["level"]) } %>
+<% worst = %w[bad warn].find { |l| @cards.any? { |c| c["level"] == l } } %>
+<% words = { "ok" => "Nominal", "warn" => "Attention", "bad" => "Fault", "off" => "Offline" } %>
+<section class="hero">
+  <div class="core <%= worst %>">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="r1" cx="100" cy="100" r="94"/><circle class="r2" cx="100" cy="100" r="82"/>
+      <circle class="r3" cx="100" cy="100" r="68"/><circle class="r4" cx="100" cy="100" r="58"/>
+    </svg>
+    <div class="read"><strong><%= attention.zero? ? "OK" : attention %></strong><span><%= attention.zero? ? "all systems" : attention == 1 ? "alert" : "alerts" %></span></div>
+  </div>
+  <div>
+    <div class="overline"><%= Time.now.strftime("%A %-d %B") %><%= " // demo data" if @summary["demo"] %></div>
+    <h1>Good <%= hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening" %>.</h1>
+    <p class="readout">
+      <span class="say">&gt; <%= attention.zero? ? "All systems are running normally." : "#{attention} #{attention == 1 ? 'system needs' : 'systems need'} your attention." %></span><br>
+      <% @cards.each do |c| %><b class="<%= c["level"] %>">[<%= words[c["level"]] %>]</b> <%= h c["title"] %>: <%= h c["headline"] %><br><% end %>
+    </p>
+  </div>
+</section>
+<div class="grid">
+  <% @cards.each do |c| %>
+    <a class="card rad tile" href="<%= c["path"] %>">
+      <div class="row between"><span class="overline"><%= h c["title"] %></span><span class="badge <%= c["level"] %>"><%= words[c["level"]] %></span></div>
+      <span class="headline"><%= h c["headline"] %></span>
+      <span class="muted"><%= h c["detail"] %></span>
+    </a>
+  <% end %>
+</div>

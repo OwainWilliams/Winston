@@ -1,0 +1,10 @@
+<div class="overline blue">Settings</div>
+<h1>Settings</h1>
+<% if @demo %><p class="lead">Winston is running in demo mode with pretend data. Start it without <code>demo</code> to connect your real accounts.</p><% end %>
+<% MODULES.each do |m| %>
+  <% next unless File.exist?(File.join(settings.views, m[:id], "_settings.erb")) %>
+  <section id="<%= m[:id] %>" class="setting">
+    <h2 class="serif"><%= m[:title] %></h2>
+    <%= partial "#{m[:id]}/_settings" %>
+  </section>
+<% end %>

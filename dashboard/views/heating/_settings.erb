@@ -1,0 +1,40 @@
+<% st = hub_get("/api/heating") %>
+<% if @demo %>
+  <p class="lead">Demo mode is showing a pretend house.</p>
+<% elsif st["connected"] %>
+  <p class="lead">Winston is connected to Hive and checks your heating every 60 seconds.</p>
+  <form method="post" action="/heating/disconnect"><button class="btn outline">Disconnect from Hive</button></form>
+<% else %>
+  <p class="lead">Winston signs in to Hive from this PC, then checks your thermostat and radiators every 60 seconds.</p>
+  <div class="cols">
+    <section class="card">
+      <h3><span class="num">1</span> Sign in</h3>
+      <form method="post" action="/heating/connect" class="stack">
+        <label for="email">Hive email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">Hive password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p class="muted">The same details you use in the Hive app.</p>
+        <button class="btn">Sign in to Hive</button>
+      </form>
+    </section>
+    <section class="card <%= 'dim' unless st["awaiting_code"] %>">
+      <h3><span class="num">2</span> Enter your text message code</h3>
+      <p>Hive texts a code to the phone on your account.<%= " Sign in first." unless st["awaiting_code"] %></p>
+      <form method="post" action="/heating/connect/code" class="stack">
+        <label for="code">Code</label>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required <%= 'disabled' unless st["awaiting_code"] %>>
+        <button class="btn" <%= 'disabled' unless st["awaiting_code"] %>>Verify and connect</button>
+      </form>
+    </section>
+    <section class="card dark">
+      <h3>What stays on this PC</h3>
+      <ul>
+        <li>Your password is used once to sign in and is never saved.</li>
+        <li>The sign-in token is kept encrypted with Windows data protection.</li>
+        <li>Temperature history is stored in one local file.</li>
+        <li>Your Hive details and heating data go nowhere except Hive.</li>
+      </ul>
+    </section>
+  </div>
+<% end %>

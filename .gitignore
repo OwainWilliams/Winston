@@ -1,0 +1,11 @@
+hub/hub.exe
+hub/hub
+dashboard/.bundle/
+dashboard/vendor/
+*.db
+dashboard/Gemfile.lock
+
+# Never commit secrets or local data
+*.bin
+.env
+*.log

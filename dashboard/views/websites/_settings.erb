@@ -1,0 +1,23 @@
+<% sites = hub_get("/api/websites")["sites"] %>
+<div class="cols">
+  <section class="card">
+    <h3>Sites being watched</h3>
+    <% if sites.empty? %><p class="muted">None yet.</p><% end %>
+    <% sites.each do |s| %>
+      <form method="post" action="/websites/<%= s["id"] %>/delete" class="slot">
+        <span><strong><%= h s["name"] %></strong><br><span class="muted"><%= h s["url"] %></span></span>
+        <button class="btn outline small" aria-label="Stop watching <%= h s["name"] %>">Remove</button>
+      </form>
+    <% end %>
+  </section>
+  <section class="card">
+    <h3>Add a site</h3>
+    <form method="post" action="/websites" class="stack">
+      <label for="site-url">Web address</label>
+      <input id="site-url" name="url" placeholder="https://example.com" required>
+      <label for="site-name">Name (optional)</label>
+      <input id="site-name" name="name" placeholder="My blog">
+      <button class="btn">Start watching</button>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Winston</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <% if @refresh %><meta http-equiv="refresh" content="60"><% end %>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#50d7ff"><circle cx="13" cy="13" r="11" stroke-width="1.5" stroke-dasharray="40 8"/><circle cx="13" cy="13" r="6" stroke-width="2"/><circle cx="13" cy="13" r="1.5" fill="#50d7ff"/></svg>
+    Winston
+  </a>
+  <nav>
+    <a href="/" class="<%= 'here' if here?('/') %>">Home</a>
+    <% MODULES.each do |m| %><a href="<%= m[:path] %>" class="<%= 'here' if here?(m[:path]) %>"><%= m[:title] %></a><% end %>
+    <a href="/settings" class="<%= 'here' if here?('/settings') %>">Settings</a>
+  </nav>
+  <div class="status"><span class="led"></span><span>Online</span><span id="clock"><%= Time.now.strftime("%H:%M:%S") %></span></div>
+</header>
+<main>
+  <% if @notice %><p class="alert" role="alert"><%= h @notice %></p><% end %>
+  <%= yield %>
+</main>
+<script>
+  // Keeps the clock in the top bar ticking.
+  setInterval(function () { document.getElementById("clock").textContent = new Date().toLocaleTimeString("en-GB"); }, 1000);
+</script>
+</body>
+</html>

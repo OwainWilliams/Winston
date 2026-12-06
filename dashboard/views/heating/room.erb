@@ -1,0 +1,51 @@
+<% d = @device %>
+<a class="back" href="/heating">Back to heating</a>
+<h1><%= h d["name"] %></h1>
+
+<div class="cols">
+  <%= partial "heating/_control", d: d, label: d["kind"] == "thermostat" ? "Thermostat" : "Radiator valve" %>
+
+  <section class="card">
+    <h2>Today's schedule</h2>
+    <% if d["schedule"].to_a.empty? %><p class="muted">Hive did not report a schedule for today.</p><% end %>
+    <% d["schedule"].to_a.each do |s| %>
+      <div class="slot <%= 'now' if s["now"] %>"><span><%= s["start"] %> to <%= s["end"] %><%= " · now" if s["now"] %></span><span><%= deg s["target"] %></span></div>
+    <% end %>
+    <p class="muted bottom">Read from Hive. Edit schedules in the Hive app.</p>
+  </section>
+
+  <section class="card">
+    <h2>Device</h2>
+    <dl>
+      <dt>Battery</dt><dd class="<%= 'warn' if (0...20).cover?(d["battery"]) %>"><%= d["battery"] >= 0 ? "#{d['battery']}%" : "Unknown" %></dd>
+      <dt>Signal</dt><dd><%= signal_word(d["signal"]).capitalize %></dd>
+      <dt>Status</dt><dd><%= d["online"] ? "Online" : "Offline" %></dd>
+      <dt>Last checked</dt><dd><%= ago @heating["last_poll"] %></dd>
+    </dl>
+  </section>
+</div>
+
+<section class="card">
+  <div class="row between wrap">
+    <h2>Last 24 hours</h2>
+    <div class="legend"><span class="k">Temperature</span><span class="k k-target">Target</span><span class="k k-boiler">Heating on</span></div>
+  </div>
+  <%= line_chart(@history) %>
+</section>
+
+<section class="card">
+  <div class="row between wrap">
+    <h2>Hours heating, last 7 days</h2>
+    <span class="muted">Total <%= hours_text @week.sum { |w| w["hours"] } %></span>
+  </div>
+  <% top = [@week.map { |w| w["hours"] }.max.to_f, 1].max %>
+  <div class="bars">
+    <% @week.each_with_index do |w, i| %>
+      <div class="bar <%= 'today' if i == @week.size - 1 %>">
+        <span class="n"><%= format("%.1f", w["hours"]) %> h</span>
+        <div style="height: <%= (w["hours"] / top * 130).round %>px"></div>
+        <span><%= i == @week.size - 1 ? "Today" : w["day"] %></span>
+      </div>
+    <% end %>
+  </div>
+</section>
