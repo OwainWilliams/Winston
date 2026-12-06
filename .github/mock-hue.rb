@@ -1,9 +1,14 @@
 # A pretend Hue bridge for the build's test of the Hue add-on.
 require "webrick"
 require "json"
+require "webrick/https"
+
+# Run with "https" to behave like a newer bridge, which has its own certificate.
+secure = ARGV[0] == "https"
+extra = secure ? { SSLEnable: true, SSLCertName: [%w[CN localhost]] } : {}
 
 on = { "1" => true, "2" => false }
-server = WEBrick::HTTPServer.new(Port: 8099, BindAddress: "127.0.0.1", AccessLog: [], Logger: WEBrick::Log.new(File::NULL))
+server = WEBrick::HTTPServer.new(Port: secure ? 8443 : 8099, BindAddress: "127.0.0.1", AccessLog: [], Logger: WEBrick::Log.new(File::NULL), **extra)
 server.mount_proc "/api" do |req, res|
   res["Content-Type"] = "application/json"
   res.body =

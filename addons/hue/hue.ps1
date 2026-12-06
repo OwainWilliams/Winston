@@ -30,13 +30,33 @@ if (-not $bridge) {
   } catch { }
 }
 if (-not $bridge) { Finish "No bridge found" "Type your bridge's IP address in Settings" "warn" @() }
-$api = "http://$bridge/api"
+
+# Newer bridges only answer over HTTPS, with a certificate Windows does not know,
+# so accept the bridge's certificate. Older ones may only answer over plain HTTP.
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Add-Type @"
+using System.Net; using System.Security.Cryptography.X509Certificates;
+public class HueBridgeTrust : ICertificatePolicy {
+  public bool CheckValidationResult(ServicePoint a, X509Certificate b, WebRequest c, int d) { return true; }
+}
+"@
+[Net.ServicePointManager]::CertificatePolicy = New-Object HueBridgeTrust
+
+$api = $null
+$why = ""
+foreach ($scheme in "https", "http") {
+  try { Call "${scheme}://$bridge/api/config" | Out-Null; $api = "${scheme}://$bridge/api"; break } catch { $why = $_.Exception.Message }
+}
+if (-not $api) {
+  Remove-Item $bridgeFile -ErrorAction SilentlyContinue
+  Finish "Can't reach the bridge" "Tried $bridge and got: $why" "warn" @()
+}
 
 # 2. Pair: the bridge hands out a key if its button was pressed in the last 30 seconds.
 if ($action -eq "pair") {
   try {
     $reply = @(Call $api "Post" '{"devicetype":"winston#pc"}')[0]
-  } catch { Finish "Can't reach the bridge" "Nothing answered at $bridge" "warn" $pair }
+  } catch { Finish "Pairing failed" "The bridge said: $($_.Exception.Message)" "warn" $pair }
   if (-not $reply.success) { Finish "Not paired" "Press the round button on the bridge first, then choose Pair within 30 seconds" "warn" $pair }
   ConvertTo-SecureString $reply.success.username -AsPlainText -Force | ConvertFrom-SecureString | Set-Content $keyFile
 }
@@ -63,8 +83,7 @@ try {
   $groups = Call "$api/$key/groups"
   $lights = Call "$api/$key/lights"
 } catch {
-  Remove-Item $bridgeFile -ErrorAction SilentlyContinue
-  Finish "Can't reach the bridge" "Nothing answered at $bridge" "warn" @()
+  Finish "The bridge stopped answering" "$($_.Exception.Message)" "warn" @()
 }
 # When the bridge refuses the key it answers with a list holding an error.
 if ($groups.error) { Finish "The bridge did not accept the saved key" "Press the round button on the bridge, then choose Pair with bridge" "warn" $pair }
