@@ -88,6 +88,18 @@ jobs:
           & $iscc "/DAppVersion=$version" installer\winston.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 
+      # Reports what Microsoft Defender makes of each file. It does not stop the build.
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate | Select-Object -Last 2
+          foreach ($f in "dist\app\winston.exe", "dist\app\dashboard", "dist\app\ruby", "dist\Winston-Setup.exe") {
+            $out = (& $mp -Scan -ScanType 3 -File (Resolve-Path $f) -DisableRemediation | Out-String) -replace "\s+", " "
+            $kind = if ($LASTEXITCODE -eq 0) { "notice" } else { "warning" }
+            "::$kind title=Defender $f::exit $LASTEXITCODE $out"
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Winston-Setup
