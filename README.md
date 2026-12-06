@@ -78,6 +78,11 @@ Actions builds it and attaches it to a release.
   in `%APPDATA%\Winston`, encrypted for your Windows account.
 - The hub and dashboard accept connections from this PC only. There is no
   login screen, so do not expose either port to your network or the internet.
+- Websites you visit cannot drive Winston: changes are only accepted from
+  Winston's own pages, and both parts ignore requests addressed to any name
+  other than this PC.
+- The hub's API needs a secret that is made afresh each time it starts and
+  kept in your own data folder, so only the dashboard can call it.
 - Add-ons run with your access to the PC. Only switch on ones you trust.
 - Give the GitHub token only the scopes listed above, and revoke it on GitHub
   if you stop using Winston.

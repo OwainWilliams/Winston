@@ -111,7 +111,12 @@ func main() {
 	}
 	addons.Routes(mux)
 	go addons.loop()
-	go func() { log.Fatal(http.Serve(listener, mux)) }()
+	token, err := newToken(app.dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	host, _, _ := net.SplitHostPort(*addr)
+	go func() { log.Fatal(http.Serve(listener, guard(mux, token, host))) }()
 	fmt.Printf("Winston hub listening on http://%s (data in %s)\n", *addr, app.dir)
 
 	// Installed app: the dashboard and its Ruby sit next to this program.
