@@ -72,14 +72,15 @@ helpers do
   end
 
   def ago(unix)
-    return "not yet" unless unix && unix.positive?
+    return %(<span class="ago">not yet</span>) unless unix && unix.positive?
     secs = Time.now.to_i - unix
     count, unit = if secs < 90 then [secs, "second"]
                   elsif secs < 5400 then [secs / 60, "minute"]
                   elsif secs < 172_800 then [secs / 3600, "hour"]
                   else [secs / 86_400, "day"]
                   end
-    "#{count} #{unit}#{'s' unless count == 1} ago"
+    # Marked up so the page can tell "only the clock moved" from a real change.
+    %(<span class="ago">#{count} #{unit}#{'s' unless count == 1} ago</span>)
   end
 
   def here?(path) = path == "/" ? request.path_info == "/" : request.path_info.start_with?(path)
@@ -116,7 +117,6 @@ get "/" do
 end
 
 get "/settings" do
-  @demo = hub_get("/api/summary")["demo"]
   erb :settings
 end
 

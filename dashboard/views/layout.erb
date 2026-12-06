@@ -36,6 +36,27 @@
       if (saved) d.open = saved === "open";
     });
   }
+
+  // Puts freshly fetched content on the page. If nothing but the "x minutes
+  // ago" labels changed, only those are updated and the page is left alone.
+  function fingerprint(el) {
+    var copy = el.cloneNode(true);
+    copy.querySelectorAll(".ago").forEach(function (a) { a.textContent = ""; });
+    return copy.innerHTML;
+  }
+  var shown = fingerprint(document.querySelector("main"));
+  function show(main, fresh) {
+    var next = fingerprint(fresh);
+    if (next === shown) {
+      var from = fresh.querySelectorAll(".ago");
+      main.querySelectorAll(".ago").forEach(function (a, i) { if (from[i]) a.textContent = from[i].textContent; });
+      return;
+    }
+    shown = next;
+    main.innerHTML = fresh.innerHTML;
+    restorePanels();
+  }
+
   restorePanels();
   document.addEventListener("toggle", function (e) {
     var key = e.target.dataset && e.target.dataset.key;
@@ -50,7 +71,7 @@
     if (!main || busy || document.hidden) return;
     fetch(location.href).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
       var fresh = html && new DOMParser().parseFromString(html, "text/html").querySelector("main");
-      if (fresh) { main.innerHTML = fresh.innerHTML; restorePanels(); }
+      if (fresh) show(main, fresh);
     }).catch(function () {});
   }, 60000);
 
@@ -71,8 +92,7 @@
       return r.text().then(function (html) {
         var fresh = new DOMParser().parseFromString(html, "text/html").querySelector("main");
         if (!fresh) { location.reload(); return; }
-        main.innerHTML = fresh.innerHTML;
-        restorePanels();
+        show(main, fresh);
         main.classList.remove("busy");
       });
     }).catch(function () { location.reload(); });

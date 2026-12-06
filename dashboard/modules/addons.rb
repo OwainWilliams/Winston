@@ -9,13 +9,15 @@ helpers do
 end
 
 # The menu shows the built-in modules and every add-on that is switched on,
-# in the order the hub has saved (it sorts the summary the same way).
+# in the order the hub has saved (it sorts the home cards the same way).
+# One call to the hub covers everything the frame of the page needs.
 before do
-  next if request.path_info.start_with?("/style.css") || request.post?
-  @addons = hub_get("/api/addons")
+  next if request.post?
+  @addons = hub_get("/api/shell")
+  @demo = @addons["demo"]
   tabs = MODULES.map { |m| { id: m[:id], title: m[:title], path: m[:path] } } +
          @addons["addons"].select { |a| a["enabled"] }.map { |a| { id: "addon-#{a['id']}", title: a["name"], path: "/addons/#{a['id']}" } }
-  order = hub_get("/api/summary")["modules"].map { |s| s["id"] }
+  order = @addons["order"]
   @menu = tabs.sort_by.with_index { |t, i| [order.index(t[:id]) || order.size, i] }
 end
 

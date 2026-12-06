@@ -168,18 +168,35 @@ func fetch(token string) (login string, owners []string, items []Item, err error
 		owners = append(owners, o.Login)
 	}
 
+	// Ask everything at once: the reviews waiting for you, then one search per owner.
+	queries := []string{"is:open is:pr archived:false review-requested:@me"}
+	for _, o := range owners {
+		queries = append(queries, "is:open archived:false sort:updated-desc user:"+o)
+	}
+	replies := make([]*ghData, len(queries))
+	errs := make([]error, len(queries))
+	var wg sync.WaitGroup
+	for i, q := range queries {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			replies[i], errs[i] = graphql(token, searchQuery, map[string]any{"q": q})
+		}()
+	}
+	wg.Wait()
+
 	var warn error
 	needs := map[string]bool{}
-	if d, err := graphql(token, searchQuery, map[string]any{"q": "is:open is:pr archived:false review-requested:@me"}); d != nil {
-		for _, n := range d.Search.Nodes {
+	if replies[0] != nil {
+		for _, n := range replies[0].Search.Nodes {
 			needs[n.URL] = true
 		}
 	} else {
-		warn = err
+		warn = errs[0]
 	}
 	items = []Item{}
-	for _, o := range owners {
-		d, err := graphql(token, searchQuery, map[string]any{"q": "is:open archived:false sort:updated-desc user:" + o})
+	for i, o := range owners {
+		d, err := replies[i+1], errs[i+1]
 		if err != nil {
 			warn = fmt.Errorf("%s: %w", o, err)
 		}

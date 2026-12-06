@@ -60,12 +60,22 @@ func main() {
 	}
 	addons := newAddons(app)
 
+	mux := http.NewServeMux()
+
 	// The order of the menu tabs and home cards, as a list of summary ids.
 	var menuMu sync.Mutex
 	var menu []string
 	json.Unmarshal(app.loadSecret("menu-order"), &menu)
+	// Everything the dashboard needs to draw its frame, in one call: the add-ons,
+	// the menu order and whether this is demo mode.
+	mux.HandleFunc("GET /api/shell", func(w http.ResponseWriter, r *http.Request) {
+		addons.scan()
+		menuMu.Lock()
+		order := append([]string{}, menu...)
+		menuMu.Unlock()
+		reply(w, 200, map[string]any{"dir": addons.dir, "addons": addons.list(), "order": order, "demo": app.demo})
+	})
 
-	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/menu", func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ Order []string }
 		json.NewDecoder(r.Body).Decode(&in)
