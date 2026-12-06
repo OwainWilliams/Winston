@@ -151,7 +151,7 @@ func (h *Heating) find(id string) (Device, Source, bool) {
 	return Device{}, nil, false
 }
 
-// control wraps a handler that changes one device, then re-reads Hive.
+// control wraps a handler that changes one device.
 func (h *Heating) control(change func(d Device, in map[string]any) (map[string]string, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		d, src, ok := h.find(r.PathValue("id"))
@@ -170,8 +170,30 @@ func (h *Heating) control(change func(d Device, in map[string]any) (map[string]s
 			fail(w, 502, err)
 			return
 		}
-		h.Poll()
+		// Hive has accepted the change. Show it straight away, then confirm
+		// with a fresh reading in the background, because Hive can be slow.
+		h.mu.Lock()
+		for i := range h.devices {
+			if h.devices[i].ID == d.ID {
+				applyChange(&h.devices[i], values)
+			}
+		}
+		h.mu.Unlock()
+		go h.Poll()
 		reply(w, 200, map[string]bool{"ok": true})
+	}
+}
+
+// applyChange updates our copy of a device to match what was just sent to Hive.
+func applyChange(d *Device, values map[string]string) {
+	if m, ok := values["mode"]; ok {
+		d.Mode, d.BoostMins = m, 0
+	}
+	if t, err := strconv.ParseFloat(values["target"], 64); err == nil {
+		d.Target = t
+	}
+	if mins, err := strconv.Atoi(values["boost"]); err == nil {
+		d.BoostMins = mins
 	}
 }
 

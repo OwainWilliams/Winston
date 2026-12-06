@@ -41,3 +41,15 @@ func TestParseHive(t *testing.T) {
 		t.Errorf("radiator wrong: %+v", rad)
 	}
 }
+
+func TestApplyChange(t *testing.T) {
+	d := Device{Mode: "SCHEDULE", Target: 18}
+	applyChange(&d, map[string]string{"mode": "BOOST", "boost": "30", "target": "22.0"})
+	if d.Mode != "BOOST" || d.BoostMins != 30 || d.Target != 22 {
+		t.Fatalf("boost not applied: %+v", d)
+	}
+	applyChange(&d, map[string]string{"mode": "OFF"})
+	if d.Mode != "OFF" || d.BoostMins != 0 || d.Target != 22 {
+		t.Fatalf("off not applied: %+v", d)
+	}
+}
