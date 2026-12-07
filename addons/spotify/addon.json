@@ -1,6 +1,6 @@
 {
   "name": "Spotify",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "spotify.ps1"],
   "every_minutes": 1,
   "settings": [

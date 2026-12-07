@@ -60,6 +60,20 @@ The record appears. You only connect once; Winston stays signed in until you cho
   to a minute to show. Pressing a button updates it straight away, and so does
   **Refresh**.
 
+## Choosing a playlist
+
+Under the record, **Your playlists** lists your playlists (the first 50, including
+ones you follow). Choose **Play** on one to start it. The one playing now is marked
+**Playing**.
+
+- It plays on the device Spotify is using. If none is active, Winston starts it on
+  the first device Spotify lists, so Spotify must be open somewhere (phone, PC or
+  speaker).
+- Starting a playlist needs Spotify Premium, like the other buttons.
+- **Updating from version 1.0.2 or earlier?** Choosing playlists needs one more
+  permission. The page will say so: choose **Reconnect** (top right), approve again
+  and paste the new address as before. Your Client ID is kept.
+
 ## If something goes wrong
 
 | You see | What to do |
@@ -71,7 +85,8 @@ The record appears. You only connect once; Winston stays signed in until you cho
 | "That address has no code in it" | Paste the whole address, not just part of it. |
 | "That address belongs to a different sign-in" | You used an older link. Use the link shown now, then paste the new address. The link is kept for ten minutes. |
 | "Spotify only allows playback control on Premium accounts" | The buttons need Premium. Viewing still works. |
-| "No active Spotify device" | Start music on any device first, then try again. |
+| "No Spotify device is available" | Open Spotify on a phone, PC or speaker, then try again. |
+| "Winston needs Spotify's permission to see your playlists" | Choose **Reconnect** and approve again (see Choosing a playlist). |
 | "Spotify no longer accepts the saved sign-in" | You removed Winston's access on Spotify. Connect again. |
 | Nothing playing, though music is on | Spotify only reports a device that is active. Press play on the device once. Podcasts and adverts may not show. |
 

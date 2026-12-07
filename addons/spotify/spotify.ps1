@@ -5,7 +5,7 @@
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $redirect = "http://127.0.0.1:7373/addons/spotify"   # a real Winston page, so the address Spotify sends you back to shows the code
-$scopes   = "user-read-playback-state user-modify-playback-state"
+$scopes   = "user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative"
 $tokenFile   = Join-Path $PSScriptRoot "token.bin"
 $pendingFile = Join-Path $PSScriptRoot "pending.json"
 $client = "$env:WINSTON_SETTING_CLIENT_ID".Trim()
@@ -40,9 +40,9 @@ function Token($form) {
 }
 
 # Calls the Spotify Web API. Returns @{ code; body }.
-function Api($method, $path, $access) {
+function Api($method, $path, $access, $body = "{}") {
   $req = @{ Uri = "https://api.spotify.com/v1$path"; Method = $method; UseBasicParsing = $true; TimeoutSec = 20; Headers = @{ Authorization = "Bearer $access" } }
-  if ($method -ne "Get") { $req.Body = "{}"; $req.ContentType = "application/json" }
+  if ($method -ne "Get") { $req.Body = $body; $req.ContentType = "application/json" }
   try {
     $r = Invoke-WebRequest @req
     @{ code = [int]$r.StatusCode; body = if ($r.RawContentStream.Length) { Json $r } else { $null } }
@@ -52,12 +52,34 @@ function Api($method, $path, $access) {
   }
 }
 
+# The "Your playlists" list: one row per playlist with a Play button, and a chip on the one playing now.
+# Returns @{ block; reconnect } where reconnect means Spotify has not been given the playlist permission yet.
+function Playlists($access, $nowUri) {
+  $r = Api "Get" "/me/playlists?limit=50" $access
+  if ($r.code -eq 401 -or $r.code -eq 403) {
+    return @{ reconnect = $true; block = @{ type = "text"; title = "Your playlists"; text = "Winston needs Spotify's permission to see your playlists. Choose Reconnect (top right), then approve again. Your Client ID is kept." } }
+  }
+  if ($r.code -ge 300 -or -not $r.body) {
+    return @{ block = @{ type = "text"; title = "Your playlists"; text = "Could not load your playlists (Spotify returned HTTP $($r.code))." } }
+  }
+  $rows = @(foreach ($pl in @($r.body.items)) {
+    if (-not $pl -or "$($pl.id)" -notmatch '^[A-Za-z0-9]+$') { continue }
+    $count = if ($pl.tracks -and $null -ne $pl.tracks.total) { $pl.tracks.total } elseif ($pl.items -and $null -ne $pl.items.total) { $pl.items.total } else { $null }
+    $by = if ($pl.owner.display_name) { "by $($pl.owner.display_name)" } else { $null }
+    $row = @{ title = "$($pl.name)"; detail = (@($(if ($null -ne $count) { "$count tracks" }), $by) | Where-Object { $_ }) -join " · "; actions = @(@{ id = "playlist-$($pl.id)"; label = "Play" }) }
+    if ($nowUri -and $nowUri -eq $pl.uri) { $row.status = "Playing"; $row.level = "ok" }
+    $row
+  })
+  if (-not $rows.Count) { return @{ block = @{ type = "text"; title = "Your playlists"; text = "You have no playlists yet." } } }
+  @{ block = @{ type = "list"; title = "Your playlists"; rows = $rows } }
+}
+
 if (-not $client) {
   Say "Not set up" "Add your Spotify Client ID in Settings" "warn" @(
     @{ type = "text"; text = "1. Open developer.spotify.com/dashboard and create an app. 2. Add $redirect as a redirect URI, tick Web API and save. 3. Copy the app's Client ID into this add-on's setting on the Settings page. No client secret is needed." })
 }
 
-if ($action -eq "disconnect") {
+if ($action -in "disconnect", "reconnect") {
   Remove-Item $tokenFile, $pendingFile -ErrorAction SilentlyContinue
   $action = ""
 }
@@ -114,13 +136,25 @@ try {
 
   $note = $null
   $control = @{ play = @("Put", "/me/player/play"); pause = @("Put", "/me/player/pause"); next = @("Post", "/me/player/next"); previous = @("Post", "/me/player/previous") }
-  if ($control.ContainsKey($action)) {
+  $r = $null
+  if ($action -match '^playlist-([A-Za-z0-9]+)$') {
+    # Start a playlist. With no active device, use the first one Spotify lists.
+    $body = @{ context_uri = "spotify:playlist:$($Matches[1])" } | ConvertTo-Json -Compress
+    $r = Api "Put" "/me/player/play" $access $body
+    if ($r.code -eq 404) {
+      $dev = Api "Get" "/me/player/devices" $access
+      $first = @($dev.body.devices) | Where-Object { $_ -and $_.id } | Select-Object -First 1
+      if ($first) { $r = Api "Put" "/me/player/play?device_id=$([uri]::EscapeDataString($first.id))" $access $body }
+    }
+  } elseif ($control.ContainsKey($action)) {
     $r = Api $control[$action][0] $control[$action][1] $access
+  }
+  if ($r) {
     switch ($r.code) {
       403 { $note = "Spotify only allows playback control on Premium accounts."; break }
-      404 { $note = "No active Spotify device. Start music on one first."; break }
+      404 { $note = "No Spotify device is available. Open Spotify on a phone or PC first."; break }
       { $_ -ge 300 } { $note = "Spotify said no (HTTP $_)."; break }
-      default { Start-Sleep -Milliseconds 500 }   # let Spotify catch up before reading it back
+      default { Start-Sleep -Milliseconds 800 }   # let Spotify catch up before reading it back
     }
   }
 
@@ -128,13 +162,16 @@ try {
   if ($r.code -eq 429) { Say "Spotify asked Winston to slow down" "Trying again in a minute" "warn" }
   if ($r.code -ge 300) { Say "Can't read Spotify" "Spotify returned HTTP $($r.code)" "warn" }
   $p = $r.body
+  $nowUri = if ($p -and $p.context) { "$($p.context.uri)" } else { $null }
+  $lists = Playlists $access $nowUri
   $disconnect = @(@{ id = "disconnect"; label = "Disconnect"; confirm = "Disconnect Winston from Spotify?" })
+  if ($lists.reconnect) { $disconnect = @(@{ id = "reconnect"; label = "Reconnect" }) }
 
   if (-not $p -or -not $p.item) {
-    $out = @{ headline = "Nothing playing"; detail = $(if ($note) { $note } else { "Start music on any Spotify device" }); level = $(if ($note) { "warn" } else { "ok" }); actions = $disconnect
-      blocks = @(@{ type = "record"; state = "Idle"; title = "Nothing playing"; artist = "Start music on any Spotify device."; active = $false; playing = $false
-        actions = @(@{ id = "previous"; label = "Previous track"; glyph = "previous" }, @{ id = "play"; label = "Play"; glyph = "play" }, @{ id = "next"; label = "Next track"; glyph = "next" }) }) }
-    $out | ConvertTo-Json -Depth 8
+    $out = @{ headline = "Nothing playing"; detail = $(if ($note) { $note } else { "Pick a playlist below, or start music on any Spotify device" }); level = $(if ($note) { "warn" } else { "ok" }); actions = $disconnect
+      blocks = @(@{ type = "record"; state = "Idle"; title = "Nothing playing"; artist = "Pick a playlist below to start."; active = $false; playing = $false
+        actions = @(@{ id = "previous"; label = "Previous track"; glyph = "previous" }, @{ id = "play"; label = "Play"; glyph = "play" }, @{ id = "next"; label = "Next track"; glyph = "next" }) }, $lists.block) }
+    $out | ConvertTo-Json -Depth 9
     exit
   }
 
@@ -152,8 +189,8 @@ try {
       title = $p.item.name; artist = $artists; album = $p.item.album.name; art = $art
       active = $true; playing = $playing; progress_ms = [int]$p.progress_ms; duration_ms = [int]$p.item.duration_ms
       actions = @(@{ id = "previous"; label = "Previous track"; glyph = "previous" }, $toggle, @{ id = "next"; label = "Next track"; glyph = "next" })
-    })
-  } | ConvertTo-Json -Depth 8
+    }, $lists.block)
+  } | ConvertTo-Json -Depth 9
 } catch {
   Say "Can't reach Spotify" "$($_.Exception.Message)" "warn"
 }
