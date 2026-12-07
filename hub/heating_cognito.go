@@ -4,10 +4,15 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"math/big"
 	"net/http"
 	"regexp"
 	"strings"
@@ -66,7 +71,7 @@ func cognito(poolID, action string, in map[string]any) (map[string]any, error) {
 		kind, _ := out["__type"].(string)
 		switch {
 		case strings.Contains(kind, "UserNotFound"), strings.Contains(kind, "NotAuthorized"):
-			return nil, errors.New("Hive did not accept those details. Check them and try again.")
+			return nil, &refusedError{detail: strings.TrimSpace(kind + " " + str(out, "message"))}
 		case strings.Contains(kind, "CodeMismatch"), strings.Contains(kind, "ExpiredCode"):
 			return nil, errors.New("That code was wrong or has expired. Sign in again for a new one.")
 		}
@@ -74,6 +79,14 @@ func cognito(poolID, action string, in map[string]any) (map[string]any, error) {
 		return nil, fmt.Errorf("Hive sign-in failed: %s %s", kind, msg)
 	}
 	return out, nil
+}
+
+// refusedError is Hive saying no: wrong details when signing in, or a saved
+// sign-in it no longer accepts. detail is Hive's own wording, for the log.
+type refusedError struct{ detail string }
+
+func (e *refusedError) Error() string {
+	return "Hive did not accept those details. Check them and try again."
 }
 
 func str(m map[string]any, k string) string { s, _ := m[k].(string); return s }
@@ -166,8 +179,13 @@ func sessionFrom(out map[string]any, s *Session) (*Session, *pendingLogin, error
 	if rt := str(r, "RefreshToken"); rt != "" {
 		s.RefreshToken = rt
 	}
-	if dk := str(obj(r, "NewDeviceMetadata"), "DeviceKey"); dk != "" {
-		s.DeviceKey = dk
+	if dev := obj(r, "NewDeviceMetadata"); str(dev, "DeviceKey") != "" {
+		s.DeviceKey = str(dev, "DeviceKey")
+		// Hive only keeps a sign-in going for a device that has registered itself.
+		// Without this the saved sign-in stops working when its first token runs out.
+		if err := confirmDevice(s.PoolID, str(r, "AccessToken"), s.DeviceKey, str(dev, "DeviceGroupKey")); err != nil {
+			log.Println("could not register this PC with Hive:", err)
+		}
 	}
 	secs, _ := r["ExpiresIn"].(float64)
 	if secs == 0 {
@@ -175,4 +193,33 @@ func sessionFrom(out map[string]any, s *Session) (*Session, *pendingLogin, error
 	}
 	s.Expires = time.Now().Add(time.Duration(secs) * time.Second)
 	return s, nil, nil
+}
+
+// confirmDevice registers this PC as a remembered device on the Hive account,
+// the same way the Hive app does on a new phone. The device gets a random
+// password that Hive stores a verifier for; Winston never needs it again.
+func confirmDevice(poolID, accessToken, deviceKey, groupKey string) error {
+	random := make([]byte, 56)
+	rand.Read(random)
+	password := base64.StdEncoding.EncodeToString(random[:40])
+	salt := padHex(hex.EncodeToString(random[40:]))
+	x := hexToBig(hexHash(salt + hashHex([]byte(groupKey+deviceKey+":"+password))))
+	verifier := padBig(new(big.Int).Exp(bigG, x, bigN))
+	b64 := func(h string) string {
+		b, _ := hex.DecodeString(h)
+		return base64.StdEncoding.EncodeToString(b)
+	}
+	out, err := cognito(poolID, "ConfirmDevice", map[string]any{
+		"AccessToken": accessToken, "DeviceKey": deviceKey, "DeviceName": "Winston",
+		"DeviceSecretVerifierConfig": map[string]string{"Salt": b64(salt), "PasswordVerifier": b64(verifier)},
+	})
+	if err != nil {
+		return err
+	}
+	if ask, _ := out["UserConfirmationNecessary"].(bool); ask {
+		_, err = cognito(poolID, "UpdateDeviceStatus", map[string]any{
+			"AccessToken": accessToken, "DeviceKey": deviceKey, "DeviceRememberedStatus": "remembered",
+		})
+	}
+	return err
 }

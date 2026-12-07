@@ -23,6 +23,7 @@ type Heating struct {
 	lastPoll time.Time
 	lastErr  string
 	pending  *pendingLogin
+	lostWhy  string // why Hive ended the last sign-in, shown in Settings until you sign in again
 }
 
 func newHeating(app *App) *Heating {
@@ -66,7 +67,7 @@ func (h *Heating) loadSession() *Session {
 func (h *Heating) connect(s *Session) {
 	h.saveSession(s)
 	h.mu.Lock()
-	h.source, h.pending, h.lastErr = &hiveSource{s: s, save: h.saveSession}, nil, ""
+	h.source, h.pending, h.lastErr, h.lostWhy = &hiveSource{s: s, save: h.saveSession}, nil, "", ""
 	h.mu.Unlock()
 	h.Poll()
 }
@@ -93,6 +94,9 @@ func (h *Heating) Poll() {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if errors.Is(err, errSignedOut) {
+		h.lostWhy = err.Error()
+	}
 	if err != nil {
 		h.lastErr = err.Error()
 		log.Println("heating check failed:", err)
@@ -107,6 +111,9 @@ func (h *Heating) Poll() {
 func (h *Heating) Summary() Summary {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.source == nil && h.lostWhy != "" {
+		return Summary{Headline: "Signed out by Hive", Detail: "Sign in again in Settings", Level: "warn"}
+	}
 	if h.source == nil {
 		return Summary{Headline: "Not connected", Detail: "Connect your Hive account in Settings", Level: "off"}
 	}
@@ -207,7 +214,7 @@ func (h *Heating) Routes(mux *http.ServeMux) {
 		if devices == nil {
 			devices = []Device{}
 		}
-		out := map[string]any{"connected": h.source != nil, "error": h.lastErr, "awaiting_code": h.pending != nil, "devices": devices}
+		out := map[string]any{"connected": h.source != nil, "error": h.lastErr, "awaiting_code": h.pending != nil, "devices": devices, "lost": h.lostWhy}
 		if !h.lastPoll.IsZero() {
 			out["last_poll"] = h.lastPoll.Unix()
 		}

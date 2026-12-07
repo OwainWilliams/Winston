@@ -5,6 +5,7 @@
   <p class="lead">Winston is connected to Hive and checks your heating every 3 minutes.</p>
   <form method="post" action="/heating/disconnect"><button class="btn outline">Disconnect from Hive</button></form>
 <% else %>
+  <% unless st["lost"].to_s.empty? %><p class="alert" role="alert"><%= h st["lost"] %>.</p><% end %>
   <p class="lead">Winston signs in to Hive from this PC, then checks your thermostat and radiators every 3 minutes.</p>
   <div class="cols">
     <section class="card">

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -44,7 +45,7 @@ type Source interface {
 	Set(d Device, values map[string]string) error
 }
 
-var errSignedOut = errors.New("Hive sign-in has expired. Connect your Hive account again.")
+var errSignedOut = errors.New("Hive ended the saved sign-in, so you need to sign in again")
 
 type hiveSource struct {
 	s    *Session
@@ -54,8 +55,10 @@ type hiveSource struct {
 func (h *hiveSource) token() (string, error) {
 	if time.Until(h.s.Expires) < 5*time.Minute {
 		if err := h.s.refresh(); err != nil {
-			if strings.Contains(err.Error(), "did not accept") {
-				return "", errSignedOut
+			var refused *refusedError
+			if errors.As(err, &refused) {
+				log.Println("Hive ended the saved sign-in:", refused.detail)
+				return "", fmt.Errorf("%w (Hive said: %s)", errSignedOut, refused.detail)
 			}
 			return "", err
 		}
