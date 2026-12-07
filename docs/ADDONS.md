@@ -80,7 +80,7 @@ One JSON object on standard output. Only `headline` is required.
 | `headline`, `detail` | The home card and the top of the page. |
 | `level` | `ok`, `warn` or `bad`. Sets the status chip and counts towards the alerts on the home screen. |
 | `actions` | Buttons on the page. Clicking one runs your program again with `WINSTON_ACTION` set to its `id`. Add `confirm` text to ask before running. |
-| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip, link, `actions` buttons, a `slider` and `colors`: preset dots, plus a colour picker when `value` is given), `form` (text boxes and tick boxes with a submit button), `chart` (bars), `record` (a turntable, see below) and `text`. Each can have a `title`. |
+| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip, link, `actions` buttons, a `slider` and `colors`: preset dots, plus a colour picker when `value` is given), `form` (text boxes and tick boxes with a submit button; a text box takes 100 characters unless its field sets `"maxlength"`, up to 2000), `chart` (bars), `record` (a turntable, see below) and `text`. Each can have a `title`. |
 
 A `record` block draws a spinning record with a tonearm, a progress bar and buttons:
 

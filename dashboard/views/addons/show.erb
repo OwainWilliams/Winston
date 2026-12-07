@@ -29,7 +29,7 @@
             <div class="checks"><% f["options"].to_a.each do |o| %><label><input type="checkbox" name="input[<%= h f["key"] %>][]" value="<%= h o["value"] %>"><span><%= h o["label"] %></span></label><% end %></div>
           <% else %>
             <label for="field-<%= n %>"><%= h f["label"] %></label>
-            <input id="field-<%= n %>" name="input[<%= h f["key"] %>]" maxlength="100" required>
+            <input id="field-<%= n %>" name="input[<%= h f["key"] %>]" maxlength="<%= [[f["maxlength"].to_i, 100].max, 2000].min %>" required>
           <% end %>
         <% end %>
         <div><button class="btn"><%= h(b["submit"] || "Save") %></button></div>

@@ -24,10 +24,11 @@
       "id": "spotify",
       "name": "Spotify",
       "description": "What is playing on Spotify as a spinning record, with previous, play/pause and next. Needs a free Spotify developer app; playback buttons need Premium.",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "files": [
         "addon.json",
-        "spotify.ps1"
+        "spotify.ps1",
+        "README.md"
       ]
     },
     {

@@ -98,7 +98,7 @@ if (-not (Test-Path $tokenFile)) {
     }
     Say "Not connected" $(if ($note) { $note } else { "Approve Winston on Spotify to connect" }) "warn" @(
       @{ type = "list"; title = "Step 1"; rows = @(@{ title = "Open Spotify and approve Winston"; detail = "Spotify then sends you back to a Winston page. Copy that page's whole address from the address bar."; url = $pending.link }) },
-      @{ type = "form"; title = "Step 2: finish connecting"; action = "connect"; submit = "Connect"; fields = @(@{ key = "ADDRESS"; label = "Address you were sent back to"; type = "text" }) })
+      @{ type = "form"; title = "Step 2: finish connecting"; action = "connect"; submit = "Connect"; fields = @(@{ key = "ADDRESS"; label = "Address you were sent back to"; type = "text"; maxlength = 2000 }) })
   }
 }
 
