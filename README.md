@@ -10,6 +10,7 @@ place to check on things and act on them. It runs entirely on your own PC.
 | **Heating** | Hive thermostat and radiator valves: temperatures, targets, modes, boost, schedule and history |
 | **Websites** | Checks your sites every minute: up or down, response time, 24-hour history |
 | **GitHub** | Open pull requests and issues across your account and every organisation you belong to, with review and check status |
+| **Spotify** | A record player showing what is playing, with play, pause and skip |
 
 | Heating | Websites |
 |---|---|
@@ -67,6 +68,10 @@ Actions builds it and attaches it to a release.
 - **GitHub:** create a classic personal access token with the `repo` and
   `read:org` scopes. If an organisation uses single sign-on, authorise the
   token for it.
+- **Spotify:** create an app on the [Spotify developer dashboard](https://developer.spotify.com/dashboard),
+  add `http://127.0.0.1:7373/spotify/callback` as a redirect URI, then paste its
+  Client ID on the Settings page. No client secret is needed. Skip and pause need
+  Spotify Premium.
 
 ## Good to know
 

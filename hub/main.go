@@ -57,6 +57,7 @@ func main() {
 		newHeating(app),
 		newWebsites(app),
 		newGitHub(app),
+		newSpotify(app),
 	}
 	addons := newAddons(app)
 
