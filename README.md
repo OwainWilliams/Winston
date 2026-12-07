@@ -51,7 +51,7 @@ You need [Go](https://go.dev/dl/) 1.24 or newer and
 Double-click `start.bat`. The first run builds the hub and installs the gems,
 then opens the dashboard. `start.bat demo` runs with pretend data.
 
-To publish a new installer, push a version tag such as `v1.0.0`; GitHub
+To publish a new installer, publish a GitHub release with a version tag such as `1.0.0` or `v1.0.0`; GitHub
 Actions builds it and attaches it to a release.
 
 ## Setting up
