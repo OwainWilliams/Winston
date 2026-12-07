@@ -23,7 +23,9 @@ type Heating struct {
 	lastPoll time.Time
 	lastErr  string
 	pending  *pendingLogin
-	lostWhy  string // why Hive ended the last sign-in, shown in Settings until you sign in again
+	polling  bool        // a check is running, so another need not start
+	recheck  *time.Timer // the one check waiting to confirm recent changes
+	lostWhy  string      // why Hive ended the last sign-in, shown in Settings until you sign in again
 }
 
 func newHeating(app *App) *Heating {
@@ -83,10 +85,17 @@ func (h *Heating) disconnect() {
 func (h *Heating) Poll() {
 	h.mu.Lock()
 	src := h.source
-	h.mu.Unlock()
-	if src == nil {
+	if src == nil || h.polling {
+		h.mu.Unlock()
 		return
 	}
+	h.polling = true
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.polling = false
+		h.mu.Unlock()
+	}()
 	devices, err := src.Devices()
 	now := time.Now()
 	if errors.Is(err, errSignedOut) {
@@ -185,8 +194,13 @@ func (h *Heating) control(change func(d Device, in map[string]any) (map[string]s
 				applyChange(&h.devices[i], values)
 			}
 		}
+		// Several changes in a row share one check, a few seconds after the
+		// last. Asking Hive for everything after each one gets us turned away.
+		if h.recheck != nil {
+			h.recheck.Stop()
+		}
+		h.recheck = time.AfterFunc(4*time.Second, h.Poll)
 		h.mu.Unlock()
-		go h.Poll()
 		reply(w, 200, map[string]bool{"ok": true})
 	}
 }

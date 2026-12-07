@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -50,9 +51,15 @@ var errSignedOut = errors.New("Hive ended the saved sign-in, so you need to sign
 type hiveSource struct {
 	s    *Session
 	save func(*Session)
+	mu   sync.Mutex // one caller at a time renews the token
 }
 
+// errBusy is Hive turning a request away because too many arrived together.
+var errBusy = errors.New("Hive is turning requests away for a moment. Wait a few seconds and try again.")
+
 func (h *hiveSource) token() (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if time.Until(h.s.Expires) < 5*time.Minute {
 		if err := h.s.refresh(); err != nil {
 			var refused *refusedError
@@ -85,8 +92,14 @@ func (h *hiveSource) call(method, path string, body []byte) (*http.Response, err
 	}
 	if resp.StatusCode == 401 {
 		resp.Body.Close()
+		h.mu.Lock()
 		h.s.Expires = time.Time{} // force a refresh next time
+		h.mu.Unlock()
 		return nil, errors.New("Hive rejected the token, will retry")
+	}
+	if resp.StatusCode == 403 || resp.StatusCode == 429 {
+		resp.Body.Close()
+		return nil, fmt.Errorf("%w (HTTP %d)", errBusy, resp.StatusCode)
 	}
 	if resp.StatusCode != 200 {
 		resp.Body.Close()
@@ -114,6 +127,10 @@ func (h *hiveSource) Devices() ([]Device, error) {
 func (h *hiveSource) Set(d Device, values map[string]string) error {
 	body, _ := json.Marshal(values)
 	resp, err := h.call("POST", "/nodes/"+d.HiveType+"/"+d.ID, body)
+	if errors.Is(err, errBusy) { // give Hive a moment, then try once more
+		time.Sleep(3 * time.Second)
+		resp, err = h.call("POST", "/nodes/"+d.HiveType+"/"+d.ID, body)
+	}
 	if err != nil {
 		return err
 	}
