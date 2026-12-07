@@ -24,8 +24,12 @@ Download **Winston-Setup.exe** from the
 and run it. Nothing else needs installing: Ruby is bundled.
 
 - Winston opens in its own window and sits in the system tray.
-- The installer is not code-signed, so Windows shows a "Windows protected your
-  PC" prompt the first time. Choose **More info**, then **Run anyway**.
+- The installer is not code-signed. This is a hobby project, and signing costs
+  money. So Windows shows a "Windows protected your PC" prompt the first time:
+  choose **More info**, then **Run anyway**. Microsoft Defender may also block
+  the download; that is a caution about a new unsigned app, not a detected
+  virus. You can allow it under **Windows Security → Protection history**, or
+  build it yourself from this source.
 - Tick **Start Winston when I sign in** during setup to have it always running.
 - Winston checks for a newer release once a day. **Settings → Updates** (or
   **Check for updates** in the tray menu) installs it in one click.
@@ -123,19 +127,10 @@ automatically.
 
 ## Licence
 
-[MIT](LICENSE). Versions 1.0.0 and 1.0.1 were published with the Commons
-Clause added; later versions are plain MIT. The bundled Ruby, gems and fonts
-keep their own licences.
+MIT with the [Commons Clause](https://commonsclause.com/). In short: Winston is
+free to use, change and share, including at work, but you may not sell it or
+sell a product or service whose value comes mainly from it. See
+[LICENSE](LICENSE) for the exact terms.
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io/),
-certificate by [SignPath Foundation](https://signpath.org/).
-
-- Committers, reviewers and approvers: [Owain Williams](https://github.com/OwainWilliams)
-- Only installers built by GitHub Actions from this repository are signed, and
-  each release is approved by hand.
-
-Privacy: Winston runs on your PC and sends nothing to its author. It contacts
-only the services you connect (Hive, GitHub, your websites, your add-ons) and,
-once a day, GitHub to check for a new version.
+Versions published before this notice was added were MIT only. The bundled
+Ruby, gems and fonts keep their own licences.
