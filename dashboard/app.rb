@@ -116,6 +116,26 @@ get "/" do
   erb :home
 end
 
+# Updates: the hub does the checking and installing.
+post "/update/check" do
+  hub_do(:post, "/api/update/check")
+  redirect "/settings#updates"
+end
+
+post "/update/install" do
+  ok, @update = hub(:post, "/api/update/install")
+  unless ok
+    session[:notice] = @update["error"]
+    redirect "/settings#updates"
+  end
+  erb :updating
+end
+
+get "/update/status" do
+  content_type :json
+  hub_get("/api/update").to_json
+end
+
 get "/settings" do
   erb :settings
 end

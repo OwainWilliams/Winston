@@ -1,0 +1,16 @@
+<% up = hub_get("/api/update") %>
+<% if up["version"] == "dev" %>
+  <p class="lead">Winston is running from source, so it updates with <code>git pull</code>.<% unless up["latest"].to_s.empty? %> The latest release is <strong><%= h up["latest"] %></strong>.<% end %></p>
+<% elsif up["available"] %>
+  <p class="lead">You have version <strong><%= h up["version"] %></strong>. Version <strong><%= h up["latest"] %></strong> is available.</p>
+<% else %>
+  <p class="lead">You have version <strong><%= h up["version"] %></strong><%= ", the latest" if up["latest"] == up["version"] %>. <span class="muted">Last checked <%= ago up["checked"] %>.</span></p>
+<% end %>
+<% unless up["error"].to_s.empty? %><p class="alert" role="alert"><%= h up["error"] %></p><% end %>
+<div class="row wrap">
+  <% if up["can_install"] %>
+    <form method="post" action="/update/install"><button class="btn">Install version <%= h up["latest"] %></button></form>
+  <% end %>
+  <form method="post" action="/update/check"><button class="btn outline">Check for updates</button></form>
+</div>
+<p class="muted">Winston checks GitHub once a day. Installing downloads the new installer from Winston's releases, runs it and restarts Winston. Your settings and add-ons are kept.</p>

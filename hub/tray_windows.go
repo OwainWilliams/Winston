@@ -16,7 +16,7 @@ var trayIcon []byte
 
 // runTray shows the tray icon and blocks until the user chooses Quit.
 // When running from source there is no tray; it just waits for Ctrl+C.
-func runTray(installed bool, open, addons func()) {
+func runTray(installed bool, open, addons, updates func()) {
 	if !installed {
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, os.Interrupt)
@@ -28,6 +28,7 @@ func runTray(installed bool, open, addons func()) {
 		systray.SetTooltip("Winston")
 		show := systray.AddMenuItem("Open Winston", "Show the dashboard")
 		folder := systray.AddMenuItem("Open add-ons folder", "Where add-ons are installed")
+		update := systray.AddMenuItem("Check for updates", "See whether a newer Winston is available")
 		systray.AddSeparator()
 		quit := systray.AddMenuItem("Quit", "Stop Winston")
 		go func() {
@@ -37,6 +38,8 @@ func runTray(installed bool, open, addons func()) {
 					open()
 				case <-folder.ClickedCh:
 					addons()
+				case <-update.ClickedCh:
+					updates()
 				case <-quit.ClickedCh:
 					systray.Quit()
 				}
@@ -58,3 +61,15 @@ func openWindow(url string) {
 }
 
 func openFolder(path string) { exec.Command("explorer", path).Start() }
+
+// quitApp stops Winston the same way the tray's Quit does.
+func quitApp() { systray.Quit() }
+
+// runInstaller starts a downloaded installer on its own, not as a child of
+// Winston, so it carries on when it stops Winston to replace its files.
+// It runs without questions and starts Winston again when it finishes.
+func runInstaller(path string) error {
+	cmd := exec.Command("cmd", "/c", "start", "", path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
+	hideWindow(cmd)
+	return cmd.Run()
+}

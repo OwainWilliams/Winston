@@ -27,6 +27,8 @@ and run it. Nothing else needs installing: Ruby is bundled.
 - The installer is not code-signed, so Windows shows a "Windows protected your
   PC" prompt the first time. Choose **More info**, then **Run anyway**.
 - Tick **Start Winston when I sign in** during setup to have it always running.
+- Winston checks for a newer release once a day. **Settings → Updates** (or
+  **Check for updates** in the tray menu) installs it in one click.
 
 ## Add-ons
 

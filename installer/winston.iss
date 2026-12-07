@@ -49,6 +49,9 @@ Name: "{userstartup}\Winston"; Filename: "{app}\winston.exe"; Parameters: "-back
 
 [Run]
 Filename: "{app}\winston.exe"; Description: "Start Winston"; Flags: nowait postinstall skipifsilent
+; After an update from inside Winston (a silent install), start it again quietly:
+; the window the update was started from is still open and reconnects.
+Filename: "{app}\winston.exe"; Parameters: "-background"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /t /im winston.exe"; Flags: runhidden; RunOnceId: "StopWinston"

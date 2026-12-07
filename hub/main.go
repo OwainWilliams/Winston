@@ -61,6 +61,8 @@ func main() {
 	addons := newAddons(app)
 
 	mux := http.NewServeMux()
+	updater := &Updater{app: app, quit: quitApp}
+	updater.Routes(mux)
 
 	// The order of the menu tabs and home cards, as a list of summary ids.
 	var menuMu sync.Mutex
@@ -73,7 +75,10 @@ func main() {
 		menuMu.Lock()
 		order := append([]string{}, menu...)
 		menuMu.Unlock()
-		reply(w, 200, map[string]any{"dir": addons.dir, "addons": addons.list(), "order": order, "demo": app.demo})
+		updater.mu.Lock()
+		update := updater.status()
+		updater.mu.Unlock()
+		reply(w, 200, map[string]any{"dir": addons.dir, "addons": addons.list(), "order": order, "demo": app.demo, "update": update})
 	})
 
 	mux.HandleFunc("POST /api/menu", func(w http.ResponseWriter, r *http.Request) {
@@ -131,13 +136,22 @@ func main() {
 
 	// Installed app: the dashboard and its Ruby sit next to this program.
 	dashboard := startDashboard()
+	updater.mu.Lock()
+	updater.installed = dashboard != nil
+	updater.mu.Unlock()
+	if !app.demo {
+		go updater.loop()
+	}
 	if dashboard != nil && !*background {
 		go func() {
 			waitFor("127.0.0.1:7373", 20*time.Second)
 			openWindow(dashboardURL)
 		}()
 	}
-	runTray(dashboard != nil, func() { openWindow(dashboardURL) }, func() { openFolder(addons.dir) })
+	runTray(dashboard != nil, func() { openWindow(dashboardURL) }, func() { openFolder(addons.dir) }, func() {
+		updater.check()
+		openWindow(dashboardURL + "/settings#updates")
+	})
 	if dashboard != nil {
 		dashboard.Process.Kill()
 	}

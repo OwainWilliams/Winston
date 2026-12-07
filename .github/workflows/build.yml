@@ -28,12 +28,15 @@ jobs:
       - name: Test and build the hub
         shell: pwsh
         run: |
+          # A release tag gives the real version; other builds get 0.0.<run number>.
+          $version = if ($env:GITHUB_REF -like "refs/tags/*") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.0.$env:GITHUB_RUN_NUMBER" }
+          "WINSTON_VERSION=$version" >> $env:GITHUB_ENV
           cd hub
           go test ./...
           # Give the exe an icon and proper file details; anonymous exes worry virus scanners.
           go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.4.1 -64 -o resource_windows_amd64.syso versioninfo.json
           if ($LASTEXITCODE -ne 0) { throw "version info failed" }
-          go build -ldflags "-H=windowsgui" -o ../dist/app/winston.exe .
+          go build -ldflags "-H=windowsgui -X main.version=$version" -o ../dist/app/winston.exe .
 
       - name: Bundle Ruby and the dashboard
         shell: pwsh
@@ -147,11 +150,31 @@ jobs:
       - name: Build the installer
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF -like "refs/tags/*") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.0.$env:GITHUB_RUN_NUMBER" }
+          $version = $env:WINSTON_VERSION
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc "/DAppVersion=$version" installer\winston.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+      # Installs the way an update from inside Winston does: no questions, then
+      # Winston starts itself. Checks it comes up and reports the right version.
+      - name: Test a silent install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = Start-Process dist\Winston-Setup.exe -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "the installer ended with code $($setup.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\Winston\winston.exe"
+          if (-not (Test-Path $exe)) { throw "winston.exe was not installed" }
+          $page = $null
+          foreach ($i in 1..60) {
+            try { $page = Invoke-WebRequest http://localhost:7373/settings -UseBasicParsing; break } catch { Start-Sleep 1 }
+          }
+          if (-not $page) { throw "Winston did not start itself after the silent install" }
+          if ($page.Content -notmatch [regex]::Escape("version <strong>$env:WINSTON_VERSION</strong>")) { throw "Settings does not show version $env:WINSTON_VERSION" }
+          "Installed and running as version $env:WINSTON_VERSION"
+          Stop-Process -Name winston -Force
+          Get-Process rubyw -ErrorAction SilentlyContinue | Stop-Process -Force
 
       # Reports what Microsoft Defender makes of each file. It does not stop the build.
       - name: Scan with Microsoft Defender

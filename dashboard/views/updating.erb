@@ -1,0 +1,23 @@
+<div class="overline blue">Updates</div>
+<h1>Updating Winston</h1>
+<p class="lead" id="progress">Downloading version <%= h @update["latest"] %> and installing it. Winston will restart on its own; leave this window open.</p>
+<p class="alert" id="problem" role="alert" hidden></p>
+<p><a id="back" href="/settings#updates" hidden>Back to Settings</a></p>
+<script>
+  // Winston goes away while it is replaced, so keep asking until the new one answers.
+  var from = <%= @update["version"].to_json %>, started = Date.now();
+  var timer = setInterval(function () {
+    fetch("/update/status").then(function (r) { return r.json(); }).then(function (s) {
+      if (s.version && s.version !== from) { location.href = "/settings#updates"; return; }
+      if (s.error && !s.installing) stop(s.error);
+    }).catch(function () {});
+    if (Date.now() - started > 10 * 60 * 1000) stop("This is taking longer than expected. Check whether Winston is running in the system tray.");
+  }, 2000);
+  function stop(message) {
+    clearInterval(timer);
+    document.getElementById("progress").hidden = true;
+    document.getElementById("problem").textContent = message;
+    document.getElementById("problem").hidden = false;
+    document.getElementById("back").hidden = false;
+  }
+</script>
