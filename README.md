@@ -121,4 +121,10 @@ automatically.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT with the [Commons Clause](https://commonsclause.com/). In short: Winston is
+free to use, change and share, including at work, but you may not sell it or
+sell a product or service whose value comes mainly from it. See
+[LICENSE](LICENSE) for the exact terms.
+
+Versions published before this notice was added were MIT only. The bundled
+Ruby, gems and fonts keep their own licences.
