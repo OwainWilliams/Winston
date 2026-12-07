@@ -18,11 +18,19 @@
   </div>
   <div class="setpoint">
     <div><span class="soft">Target</span><strong><%= d["mode"] == "OFF" ? "Off" : deg(d["target"]) %></strong></div>
-    <form method="post" action="/heating/devices/<%= h d["id"] %>/target">
-      <button name="target" value="<%= d["target"] - 0.5 %>" aria-label="Lower target by half a degree" <%= 'disabled' if d["target"] <= 5 %>>−</button>
-      <button name="target" value="<%= [d["target"], 5].max + 0.5 %>" aria-label="Raise target by half a degree" <%= 'disabled' if d["target"] >= 32 %>>+</button>
+    <%# The − and + buttons change the number straight away; the page sends it once you stop (see layout.erb). %>
+    <form method="post" action="/heating/devices/<%= h d["id"] %>/target" class="stepper">
+      <input type="hidden" name="target" value="<%= d["target"] %>">
+      <button type="button" data-step="-0.5" aria-label="Lower target by half a degree">−</button>
+      <button type="button" data-step="0.5" aria-label="Raise target by half a degree">+</button>
     </form>
   </div>
+  <form method="post" action="/heating/devices/<%= h d["id"] %>/target" class="modes" aria-label="Set target to">
+    <% [16, 18, 20, 22].each do |t| %>
+      <% on = d["mode"] != "OFF" && d["target"] == t %>
+      <button name="target" value="<%= t %>" class="<%= 'on' if on %>" <%= 'aria-pressed="true"' if on %>><%= t %>°</button>
+    <% end %>
+  </form>
   <form method="post" action="/heating/devices/<%= h d["id"] %>/mode" class="modes">
     <% MODES.each do |value, name| %>
       <button name="mode" value="<%= value %>" class="<%= 'on' if d["mode"] == value %>" <%= 'aria-pressed="true"' if d["mode"] == value %>><%= name %></button>
@@ -33,7 +41,7 @@
       <span class="soft">Boost on, <%= d["boost_mins"] %> min left. Pick a mode to stop it.</span>
     <% else %>
       <% nxt = (d["schedule"] || []).drop_while { |s| !s["now"] }[1] %>
-      <span class="soft"><%= nxt && d["mode"] == "SCHEDULE" ? "Schedule changes to #{deg nxt['target']} at #{nxt['start']}" : "Changes are sent to Hive straight away" %></span>
+      <span class="soft"><%= nxt && d["mode"] == "SCHEDULE" ? "Schedule changes to #{deg nxt['target']} at #{nxt['start']}" : "Changes are sent to Hive when you stop" %></span>
       <form method="post" action="/heating/devices/<%= h d["id"] %>/boost"><button class="lime">Boost 30 min</button></form>
     <% end %>
   </div>

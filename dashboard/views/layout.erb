@@ -75,7 +75,7 @@
     }).catch(function () {});
   }
   setInterval(function () {
-    var busy = document.querySelector("details.filter[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    var busy = stepping || document.querySelector("details.filter[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (!busy && !dragged && !document.hidden) refresh();
   }, 60000);
 
@@ -100,6 +100,32 @@
         main.classList.remove("busy");
       });
     }).catch(function () { location.reload(); });
+  });
+
+  // The − and + beside a target temperature: each press changes the number on
+  // the page at once, holding repeats, and one change is sent a second after
+  // the last press. So going from 7 to 20 is one message to Hive, not 26.
+  var stepping = null, holding = null;
+  function step(button) {
+    var form = button.form, input = form.elements.target;
+    var value = Math.min(32, Math.max(5, parseFloat(input.value) + parseFloat(button.dataset.step)));
+    input.value = value;
+    form.parentNode.querySelector("strong").textContent = value.toFixed(1) + "°";
+    clearTimeout(stepping);
+    stepping = setTimeout(function () { stepping = null; if (form.isConnected) form.requestSubmit(); }, 1000);
+  }
+  function release() { clearTimeout(holding); clearInterval(holding); holding = null; }
+  document.addEventListener("pointerdown", function (e) {
+    var button = e.target.closest && e.target.closest(".stepper button[data-step]");
+    if (!button) return;
+    step(button);
+    release();
+    holding = setTimeout(function () { holding = setInterval(function () { step(button); }, 120); }, 400);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (name) { document.addEventListener(name, release, true); });
+  document.addEventListener("click", function (e) { // Enter or Space on the button
+    var button = e.target.closest && e.target.closest(".stepper button[data-step]");
+    if (button && e.detail === 0) step(button);
   });
 
   // Drag a tab in the menu, or a card on the home page, to move it. Both share
