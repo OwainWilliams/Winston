@@ -51,7 +51,12 @@ jobs:
           $env:GEM_HOME = $null; $env:GEM_PATH = $null
           & dist/app/ruby/bin/gem.cmd install sinatra rackup webrick --no-document
           if ($LASTEXITCODE -ne 0) { throw "gem install failed" }
-          Remove-Item dist/app/ruby/share/doc -Recurse -Force -ErrorAction SilentlyContinue
+          # Leave out what only a Ruby developer needs: offline docs and help, and the
+          # files for compiling gems. That is most of the files in the download.
+          foreach ($extra in "share/doc", "share/ri", "include", "lib/pkgconfig", "lib/libx64-ucrt-ruby330.dll.a") {
+            Remove-Item "dist/app/ruby/$extra" -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          "Ruby files bundled: $((Get-ChildItem dist/app/ruby -Recurse -File).Count)"
           Copy-Item dashboard dist/app/dashboard -Recurse
 
       - name: Test the packaged app
