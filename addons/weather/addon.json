@@ -1,0 +1,8 @@
+{
+  "name": "Weather",
+  "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "weather.ps1"],
+  "every_minutes": 15,
+  "settings": [
+    { "key": "PLACE", "label": "Town or city (for example Cardiff)" }
+  ]
+}

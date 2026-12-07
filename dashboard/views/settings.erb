@@ -1,5 +1,7 @@
 <div class="overline blue">Settings</div>
 <h1>Settings</h1>
+<% version = hub_get("/api/update")["version"] %>
+<p class="muted">Winston <%= version == "dev" ? "development build" : "version #{h version}" %></p>
 <% if @demo %><p class="lead">Winston is running in demo mode with pretend data. Start it without <code>demo</code> to connect your real accounts.</p><% end %>
 <% MODULES.each do |m| %>
   <% next unless File.exist?(File.join(settings.views, m[:id], "_settings.erb")) %>

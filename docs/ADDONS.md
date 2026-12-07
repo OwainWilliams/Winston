@@ -91,6 +91,7 @@ Three ready-made add-ons are installed with Winston and live in
 [`addons/`](../addons) in this repository:
 
 - **hello**: the smallest useful add-on, with one setting and one button
+- **weather**: the weather now, the next 12 hours and the coming days for your town, from Open-Meteo (free, no account needed)
 - **system**: processor, memory, drives and uptime for this PC, with stats, lists and charts
 
 - **hue**: Philips Hue lights, with pairing, buttons and a brightness slider on each row, a form and a saved key

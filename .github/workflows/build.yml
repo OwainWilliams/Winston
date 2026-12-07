@@ -148,6 +148,23 @@ jobs:
           if ((Hue "pair").headline -ne "Can't reach the bridge") { throw "should say the bridge can't be reached" }
           Get-Process rubyw -ErrorAction SilentlyContinue | Stop-Process -Force
 
+      # The weather comes from the internet, so a failed fetch is reported, not fatal.
+      - name: Test the Weather add-on
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          function Weather { powershell -NoProfile -ExecutionPolicy Bypass -File addons\weather\weather.ps1 | Out-String | ConvertFrom-Json }
+          if ((Weather).headline -ne "Not set up") { throw "should ask for a place first" }
+          $env:WINSTON_SETTING_PLACE = "Cardiff"
+          $r = Weather
+          "::notice title=Weather add-on::$($r.headline) // $($r.detail)"
+          if ($r.level -eq "ok") {
+            if ($r.headline -notmatch '^-?\d+°C, \w') { throw "odd headline: $($r.headline)" }
+            if (@($r.blocks[1].points).Count -ne 12 -or @($r.blocks[2].rows).Count -ne 5) { throw "expected 12 hours and 5 days" }
+          } elseif ($r.headline -ne "Can't get the weather") { throw "unexpected result: $($r.headline)" }
+          Remove-Item addons\weather\place.json -ErrorAction SilentlyContinue
+
       - name: Build the installer
         shell: pwsh
         run: |
