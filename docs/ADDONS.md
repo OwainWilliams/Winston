@@ -80,7 +80,19 @@ One JSON object on standard output. Only `headline` is required.
 | `headline`, `detail` | The home card and the top of the page. |
 | `level` | `ok`, `warn` or `bad`. Sets the status chip and counts towards the alerts on the home screen. |
 | `actions` | Buttons on the page. Clicking one runs your program again with `WINSTON_ACTION` set to its `id`. Add `confirm` text to ask before running. |
-| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip, link, `actions` buttons, a `slider` and `colors`: preset dots, plus a colour picker when `value` is given), `form` (text boxes and tick boxes with a submit button), `chart` (bars) and `text`. Each can have a `title`. |
+| `blocks` | The page, top to bottom. Types: `stats` (labelled values), `list` (rows with an optional status chip, link, `actions` buttons, a `slider` and `colors`: preset dots, plus a colour picker when `value` is given), `form` (text boxes and tick boxes with a submit button), `chart` (bars), `record` (a turntable, see below) and `text`. Each can have a `title`. |
+
+A `record` block draws a spinning record with a tonearm, a progress bar and buttons:
+
+```json
+{ "type": "record", "state": "Now playing on Kitchen", "title": "Song", "artist": "Band", "album": "Album",
+  "art": "https://example.com/cover.jpg", "active": true, "playing": true, "progress_ms": 61000, "duration_ms": 243000,
+  "actions": [{ "id": "previous", "label": "Previous track", "glyph": "previous" },
+              { "id": "pause", "label": "Pause", "glyph": "pause" },
+              { "id": "next", "label": "Next track", "glyph": "next" }] }
+```
+
+The record spins and the progress bar moves while `playing` is true. `glyph` is `previous`, `play`, `pause` or `next`; a button with no glyph shows its label. Buttons work like any other action. An add-on runs at most once a minute, so the record catches up with changes at that pace.
 
 If the program fails, prints something that is not JSON, or takes too long,
 Winston shows the problem on the card and keeps the last good result.
@@ -94,6 +106,7 @@ installed from **Settings → Add-ons**:
 - **weather**: the weather now, the next 12 hours and the coming days for your town, from Open-Meteo (free, no account needed)
 - **system**: processor, memory, drives and uptime for this PC, with stats, lists and charts
 - **hue**: Philips Hue lights, with pairing, buttons and a brightness slider on each row, a form and a saved key
+- **spotify**: what is playing, as a spinning record with previous, play/pause and next. Shows the `record` block, signing in through a link and a form, and keeping its sign-in encrypted
 
 To change one, copy its folder under a new name and edit the copy; **Update**
 replaces the original's files.

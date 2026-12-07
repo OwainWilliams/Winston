@@ -37,6 +37,30 @@
     </details>
     <% next %>
   <% end %>
+  <% if b["type"] == "record" %>
+    <% glyph = { "previous" => "&#9198;", "play" => "&#9654;", "pause" => "&#9208;", "next" => "&#9197;" } %>
+    <% dur = b["duration_ms"].to_i %>
+    <% pos = [[b["progress_ms"].to_i, 0].max, dur].min %>
+    <% art = safe_url(b["art"]) %>
+    <section class="card player">
+      <div class="deck" aria-hidden="true">
+        <div class="vinyl<%= ' playing' if b["playing"] %>"><div class="label"><% if art %><img src="<%= h art %>" alt="" referrerpolicy="no-referrer"><% end %><i class="hole"></i></div></div>
+        <div class="arm<%= ' down' if b["active"] %>"><span class="head"></span></div>
+      </div>
+      <div class="info">
+        <div class="overline"><%= h(b["state"] || "Idle") %></div>
+        <h2 class="track"><%= h b["title"] %></h2>
+        <p class="artist"><%= h b["artist"] %></p>
+        <p class="muted"><%= h b["album"] %></p>
+        <div class="progress" aria-hidden="true"><i style="--from: <%= dur.zero? ? 0 : (100.0 * pos / dur).round(2) %>%; --dur: <%= [(dur - pos) / 1000, 0].max %>s" class="<%= 'run' if b["playing"] && dur.positive? %>"></i></div>
+        <div class="times"><span><%= pos / 60000 %>:<%= format("%02d", pos / 1000 % 60) %></span><span><%= dur / 60000 %>:<%= format("%02d", dur / 1000 % 60) %></span></div>
+        <form method="post" action="/addons/<%= h @addon["id"] %>/run" class="transport">
+          <% b["actions"].to_a.select { |a| a.is_a?(Hash) }.each do |a| %><button name="action" value="<%= h a["id"] %>" aria-label="<%= h a["label"] %>" title="<%= h a["label"] %>"><%= glyph[a["glyph"]] || h(a["label"]) %></button><% end %>
+        </form>
+      </div>
+    </section>
+    <% next %>
+  <% end %>
   <section class="card">
     <% if b["title"] %><h2><%= h b["title"] %></h2><% end %>
     <% case b["type"] when "stats" %>

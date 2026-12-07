@@ -141,4 +141,4 @@ get "/settings" do
 end
 
 # The modules, in menu order. Add new ones here.
-%w[heating websites github spotify addons].each { |name| require_relative "modules/#{name}" }
+%w[heating websites github addons].each { |name| require_relative "modules/#{name}" }

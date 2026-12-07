@@ -21,6 +21,16 @@
       ]
     },
     {
+      "id": "spotify",
+      "name": "Spotify",
+      "description": "What is playing on Spotify as a spinning record, with previous, play/pause and next. Needs a free Spotify developer app; playback buttons need Premium.",
+      "version": "1.0.0",
+      "files": [
+        "addon.json",
+        "spotify.ps1"
+      ]
+    },
+    {
       "id": "system",
       "name": "System",
       "description": "Processor, memory, drives, uptime and the programs using the most memory on this PC.",
