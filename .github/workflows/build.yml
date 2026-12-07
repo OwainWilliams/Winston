@@ -1,4 +1,4 @@
-# Builds Winston-Setup.exe on Windows, tests the packaged app, and attaches
+# Builds Winston-Setup.exe on Windows, tests the packaged app, signs it, and attaches
 # the installer to a GitHub Release when a version tag (v1.2.3) is pushed.
 name: Build installer
 
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # lets SignPath check where a file was built
 
 env:
   RUBY_BUILD: rubyinstaller-3.3.6-2-x64
@@ -17,7 +18,7 @@ env:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60 # a release waits for its signing to be approved
     steps:
       - uses: actions/checkout@v5
 
@@ -148,6 +149,35 @@ jobs:
           if ((Hue "pair").headline -ne "Can't reach the bridge") { throw "should say the bridge can't be reached" }
           Get-Process rubyw -ErrorAction SilentlyContinue | Stop-Process -Force
 
+      # Releases are signed by SignPath once the repository is set up for it
+      # (see docs/SIGNING.md). winston.exe first, so the installer carries the signed one.
+      - name: Upload winston.exe for signing
+        id: unsigned-exe
+        if: startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_ORG_ID != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: winston-unsigned
+          path: dist/app/winston.exe
+
+      - name: Sign winston.exe
+        if: steps.unsigned-exe.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: Winston
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 1200
+          output-artifact-directory: dist/signed-exe
+
+      - name: Use the signed winston.exe
+        if: steps.unsigned-exe.outcome == 'success'
+        shell: pwsh
+        run: |
+          Copy-Item dist\signed-exe\winston.exe dist\app\winston.exe -Force
+          if ((Get-AuthenticodeSignature dist\app\winston.exe).Status -ne "Valid") { throw "winston.exe is not signed" }
+
       - name: Build the installer
         shell: pwsh
         run: |
@@ -196,6 +226,33 @@ jobs:
             $kind = if ($LASTEXITCODE -eq 0) { "notice" } else { "warning" }
             "::$kind title=Defender $f::exit $LASTEXITCODE $out"
           }
+
+      - name: Upload the installer for signing
+        id: unsigned-setup
+        if: startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_ORG_ID != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: Winston-Setup-unsigned
+          path: dist/Winston-Setup.exe
+
+      - name: Sign the installer
+        if: steps.unsigned-setup.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: Winston
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 1200
+          output-artifact-directory: dist/signed-setup
+
+      - name: Use the signed installer
+        if: steps.unsigned-setup.outcome == 'success'
+        shell: pwsh
+        run: |
+          Copy-Item dist\signed-setup\Winston-Setup.exe dist\Winston-Setup.exe -Force
+          if ((Get-AuthenticodeSignature dist\Winston-Setup.exe).Status -ne "Valid") { throw "the installer is not signed" }
 
       - uses: actions/upload-artifact@v6
         with:

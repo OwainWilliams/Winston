@@ -123,10 +123,19 @@ automatically.
 
 ## Licence
 
-MIT with the [Commons Clause](https://commonsclause.com/). In short: Winston is
-free to use, change and share, including at work, but you may not sell it or
-sell a product or service whose value comes mainly from it. See
-[LICENSE](LICENSE) for the exact terms.
+[MIT](LICENSE). Versions 1.0.0 and 1.0.1 were published with the Commons
+Clause added; later versions are plain MIT. The bundled Ruby, gems and fonts
+keep their own licences.
 
-Versions published before this notice was added were MIT only. The bundled
-Ruby, gems and fonts keep their own licences.
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/),
+certificate by [SignPath Foundation](https://signpath.org/).
+
+- Committers, reviewers and approvers: [Owain Williams](https://github.com/OwainWilliams)
+- Only installers built by GitHub Actions from this repository are signed, and
+  each release is approved by hand.
+
+Privacy: Winston runs on your PC and sends nothing to its author. It contacts
+only the services you connect (Hive, GitHub, your websites, your add-ons) and,
+once a day, GitHub to check for a new version.
