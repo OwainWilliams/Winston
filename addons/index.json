@@ -1,0 +1,44 @@
+{
+  "addons": [
+    {
+      "id": "hello",
+      "name": "Hello",
+      "description": "The smallest useful add-on: one setting and one button. A starting point for writing your own.",
+      "version": "1.0.0",
+      "files": [
+        "addon.json",
+        "hello.ps1"
+      ]
+    },
+    {
+      "id": "hue",
+      "name": "Hue lights",
+      "description": "Philips Hue lights: switch rooms on and off, set brightness and colour, and make your own groups.",
+      "version": "1.0.0",
+      "files": [
+        "addon.json",
+        "hue.ps1"
+      ]
+    },
+    {
+      "id": "system",
+      "name": "System",
+      "description": "Processor, memory, drives, uptime and the programs using the most memory on this PC.",
+      "version": "1.0.0",
+      "files": [
+        "addon.json",
+        "system.ps1"
+      ]
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "description": "The weather now, the next 12 hours and the coming days for your town. No account needed.",
+      "version": "1.0.0",
+      "files": [
+        "addon.json",
+        "weather.ps1"
+      ]
+    }
+  ]
+}

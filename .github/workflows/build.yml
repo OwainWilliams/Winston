@@ -58,9 +58,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $addons = "$env:APPDATA\Winston\addons"
-          New-Item -ItemType Directory -Force $addons | Out-Null
-          Copy-Item addons\* $addons -Recurse
+          # Serve this build's add-ons as the market, so installing them is tested too.
+          Start-Process dist\app\ruby\bin\rubyw.exe -ArgumentList "-run", "-e", "httpd", "addons", "-p", "8097", "-b", "127.0.0.1"
+          $env:WINSTON_MARKET = "http://127.0.0.1:8097/"
           Start-Process dist\app\winston.exe -ArgumentList "-demo", "-background"
 
           $up = $false
@@ -75,7 +75,9 @@ jobs:
           # The hub only answers callers that know its secret.
           try { Invoke-RestMethod http://127.0.0.1:7374/api/addons | Out-Null; throw "open" } catch { if ("$_" -eq "open") { throw "the hub answered without its secret" } }
           $auth = @{ Authorization = "Bearer $((Get-Content "$env:APPDATA\Winston\hub-token" -Raw).Trim())" }
+          if (@((Invoke-RestMethod -Headers $auth http://127.0.0.1:7374/api/market).addons).Count -lt 4) { throw "the market should offer the add-ons" }
           foreach ($id in "hello", "system") {
+            Invoke-RestMethod -Method Post -Headers $auth -Uri "http://127.0.0.1:7374/api/market/$id/install" | Out-Null
             Invoke-RestMethod -Method Post -Headers $auth -Uri "http://127.0.0.1:7374/api/addons/$id/enable" -Body '{"enabled":true}' -ContentType "application/json" | Out-Null
           }
           $list = @((Invoke-RestMethod -Headers $auth http://127.0.0.1:7374/api/addons).addons | Where-Object { $_.enabled })

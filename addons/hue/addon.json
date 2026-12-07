@@ -1,5 +1,6 @@
 {
   "name": "Hue lights",
+  "version": "1.0.0",
   "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "hue.ps1"],
   "every_minutes": 1,
   "settings": [

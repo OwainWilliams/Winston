@@ -46,7 +46,7 @@ and its own page. See **[docs/ADDONS.md](docs/ADDONS.md)**.
   file and serves a local API on port 7374. In the installed app it is also
   the launcher and tray icon.
 - **dashboard/** (Ruby, Sinatra) draws the pages at <http://localhost:7373>.
-- **addons/** holds the add-ons that come with Winston: Hello, System, Hue lights and Weather.
+- **addons/** is the add-on market: Hello, System, Hue lights and Weather. They are installed from **Settings → Add-ons**, not bundled.
 - **installer/** and **.github/workflows/** build the Windows installer.
 
 ## Run from source

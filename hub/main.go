@@ -125,6 +125,7 @@ func main() {
 		}()
 	}
 	addons.Routes(mux)
+	newMarket(addons).Routes(mux)
 	go addons.loop()
 	token, err := newToken(app.dir)
 	if err != nil {

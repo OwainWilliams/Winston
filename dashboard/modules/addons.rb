@@ -39,6 +39,22 @@ post "/addons/:id/enable" do
   redirect "/settings#addons"
 end
 
+post "/addons/:id/remove" do
+  hub_do(:post, "/api/addons/#{params[:id]}/remove")
+  redirect "/settings#addons"
+end
+
+# Installs or updates an add-on from the market.
+post "/market/:id/install" do
+  hub_do(:post, "/api/market/#{params[:id]}/install")
+  redirect "/settings#addons"
+end
+
+post "/market/refresh" do
+  hub_get("/api/market?fresh=1")
+  redirect "/settings#market"
+end
+
 post "/addons/:id/settings" do
   hub_do(:post, "/api/addons/#{params[:id]}/settings", { values: params[:values] || {} })
   redirect "/settings#addons"

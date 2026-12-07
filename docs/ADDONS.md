@@ -87,20 +87,25 @@ Winston shows the problem on the card and keeps the last good result.
 
 ## Examples
 
-Three ready-made add-ons are installed with Winston and live in
-[`addons/`](../addons) in this repository:
+Winston's own add-ons live in [`addons/`](../addons) in this repository and are
+installed from **Settings → Add-ons**:
 
 - **hello**: the smallest useful add-on, with one setting and one button
 - **weather**: the weather now, the next 12 hours and the coming days for your town, from Open-Meteo (free, no account needed)
 - **system**: processor, memory, drives and uptime for this PC, with stats, lists and charts
-
 - **hue**: Philips Hue lights, with pairing, buttons and a brightness slider on each row, a form and a saved key
 
-Installing a new version of Winston replaces these three with the latest
-copies. To change one, copy its folder under a new name and edit the copy.
+To change one, copy its folder under a new name and edit the copy; **Update**
+replaces the original's files.
 
-## Trying one while developing
+## Adding an add-on to the market
 
-Run your program by hand and check it prints the JSON you expect, then drop
-the folder in and switch it on. Use **Refresh** on the add-on's page to run it
-again straight away.
+The market is the `addons/` folder. To add or update an add-on there:
+
+1. Put its folder in `addons/`, with a `"version"` in its `addon.json`.
+2. List it in [`addons/index.json`](../addons/index.json) with the same name and
+   version, a description, and every file in the folder.
+3. To publish a change later, raise the version in both places.
+
+The build fails if `index.json` and the folders disagree. Winston reads the list
+from the `main` branch, so an add-on is available as soon as it is merged.

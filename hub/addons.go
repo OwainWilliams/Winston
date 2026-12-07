@@ -47,6 +47,7 @@ type AddonResult struct {
 type Addon struct {
 	ID           string         `json:"id"`
 	Name         string         `json:"name"`
+	Version      string         `json:"version"`
 	Run          []string       `json:"run"`
 	EveryMinutes int            `json:"every_minutes"`
 	Settings     []AddonSetting `json:"settings"`
@@ -130,7 +131,7 @@ func (a *Addons) scan() {
 		if ad.Run == nil && strings.HasPrefix(ad.Error, "addon.json") {
 			ad.Error = ""
 		}
-		ad.Name, ad.Run, ad.EveryMinutes, ad.Settings = m.Name, m.Run, max(m.EveryMinutes, 1), nil
+		ad.Name, ad.Version, ad.Run, ad.EveryMinutes, ad.Settings = m.Name, m.Version, m.Run, max(m.EveryMinutes, 1), nil
 		for _, s := range m.Settings {
 			if settingKey.MatchString(s.Key) {
 				ad.Settings = append(ad.Settings, AddonSetting{Key: s.Key, Label: s.Label, Secret: s.Secret})
@@ -312,6 +313,19 @@ func (a *Addons) Routes(mux *http.ServeMux) {
 		if on {
 			a.run(id, "", nil)
 		}
+	}))
+
+	// Removes the add-on's folder, with anything it saved there. Its settings are kept
+	// in case it is installed again.
+	mux.HandleFunc("POST /api/addons/{id}/remove", change(func(id string, in map[string]any) {
+		a.mu.Lock()
+		a.stateOf(id).Enabled = false
+		a.saveState()
+		a.mu.Unlock()
+		if err := os.RemoveAll(filepath.Join(a.dir, id)); err != nil {
+			log.Println("could not remove add-on:", err)
+		}
+		a.scan()
 	}))
 
 	mux.HandleFunc("POST /api/addons/{id}/settings", change(func(id string, in map[string]any) {

@@ -1,5 +1,6 @@
 {
   "name": "Hello",
+  "version": "1.0.0",
   "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "hello.ps1"],
   "every_minutes": 5,
   "settings": [

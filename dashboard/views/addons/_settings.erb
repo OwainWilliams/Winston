@@ -1,14 +1,18 @@
-<p class="lead">Add-ons are small programs that give Winston new pages. Each one is a folder in <code><%= h @addons["dir"] %></code>.</p>
+<% market = hub_get("/api/market") %>
+<% offers = market["addons"].to_a %>
+<p class="lead">Add-ons are small programs that give Winston new pages. Install them from the list below, or write your own: each one is a folder in <code><%= h @addons["dir"] %></code>.</p>
 <p class="alert">Add-ons run with the same access to this PC as you have. Only switch on ones you wrote or trust.</p>
-<% if @addons["addons"].empty? %><p class="muted">No add-ons installed.</p><% end %>
+<h3>Installed</h3>
+<% if @addons["addons"].empty? %><p class="muted">No add-ons installed yet.</p><% end %>
 <div class="cols">
 <% @addons["addons"].each do |a| %>
+  <% offer = offers.find { |o| o["id"] == a["id"] } %>
   <section class="card">
     <div class="row between">
       <h3><%= h a["name"] %></h3>
       <span class="badge <%= a["enabled"] ? "ok" : "off" %>"><%= a["enabled"] ? "On" : "Off" %></span>
     </div>
-    <p class="muted">Folder: <%= h a["id"] %> · runs every <%= a["every_minutes"] %> min<% unless a["error"].to_s.empty? %> · <span class="warn">it <%= h a["error"] %></span><% end %></p>
+    <p class="muted">Folder: <%= h a["id"] %><% unless a["version"].to_s.empty? %> · version <%= h a["version"] %><% end %> · runs every <%= a["every_minutes"] %> min<% unless a["error"].to_s.empty? %> · <span class="warn">it <%= h a["error"] %></span><% end %></p>
     <% unless a["settings"].to_a.empty? %>
       <form method="post" action="/addons/<%= h a["id"] %>/settings" class="stack">
         <% a["settings"].each do |s| %>
@@ -18,9 +22,35 @@
         <button class="btn outline">Save settings</button>
       </form>
     <% end %>
-    <form method="post" action="/addons/<%= h a["id"] %>/enable" class="bottom">
-      <button class="btn <%= "outline" if a["enabled"] %>" name="enabled" value="<%= !a["enabled"] %>"><%= a["enabled"] ? "Switch off" : "Switch on" %></button>
+    <div class="row wrap bottom">
+      <form method="post" action="/addons/<%= h a["id"] %>/enable">
+        <button class="btn <%= "outline" if a["enabled"] %>" name="enabled" value="<%= !a["enabled"] %>"><%= a["enabled"] ? "Switch off" : "Switch on" %></button>
+      </form>
+      <% if offer && offer["update"] %>
+        <form method="post" action="/market/<%= h a["id"] %>/install"><button class="btn">Update to <%= h offer["version"] %></button></form>
+      <% end %>
+      <form method="post" action="/addons/<%= h a["id"] %>/remove" onsubmit="return confirm('Remove <%= h a["name"] %>? Its folder and everything in it is deleted.')">
+        <button class="btn outline">Remove</button>
+      </form>
+    </div>
+  </section>
+<% end %>
+</div>
+
+<h3 id="market">Available to install</h3>
+<% unless market["error"].to_s.empty? %><p class="alert" role="alert">The add-on list could not be fetched: <%= h market["error"] %></p><% end %>
+<% available = offers.reject { |o| o["installed"] } %>
+<% if available.empty? && market["error"].to_s.empty? %><p class="muted">You have every add-on installed.</p><% end %>
+<div class="cols">
+<% available.each do |o| %>
+  <section class="card">
+    <h3><%= h o["name"] %></h3>
+    <p class="muted"><%= h o["description"] %></p>
+    <form method="post" action="/market/<%= h o["id"] %>/install" class="bottom">
+      <button class="btn">Install</button>
     </form>
   </section>
 <% end %>
 </div>
+<form method="post" action="/market/refresh"><button class="btn outline">Refresh the list</button></form>
+<p class="muted">The list comes from the <a href="https://github.com/OwainWilliams/Winston/tree/main/addons" target="_blank" rel="noopener">addons folder of Winston's repository</a> on GitHub. Nothing is installed until you ask.</p>
