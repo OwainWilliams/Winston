@@ -21,7 +21,7 @@
   <% if @addons && @addons.dig("update", "available") %><a class="badge heating" href="/settings#updates">Update available</a><% end %>
   <div class="status"><span class="led"></span><span>Online</span><span id="clock"><%= Time.now.strftime("%H:%M:%S") %></span></div>
 </header>
-<main<%= ' data-refresh' if @refresh %>>
+<main<%= " data-refresh=\"#{@refresh_every}\"" if @refresh && @refresh_every %><%= ' data-refresh' if @refresh && !@refresh_every %>>
   <% if @notice %><p class="alert" role="alert"><%= h @notice %></p><% end %>
   <%= yield %>
 </main>
@@ -74,10 +74,28 @@
       if (fresh) show(main, fresh);
     }).catch(function () {});
   }
+  // Pages whose add-on runs every few seconds (data-refresh="10") are fetched
+  // that often instead.
+  var sinceRefresh = 0;
   setInterval(function () {
+    var main = document.querySelector("main[data-refresh]");
+    var every = main ? parseInt(main.dataset.refresh, 10) || 60 : 60;
+    sinceRefresh += 5;
+    if (sinceRefresh < every) return;
     var busy = stepping || document.querySelector("details.filter[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-    if (!busy && !dragged && !document.hidden) refresh();
-  }, 60000);
+    if (!busy && !dragged && !document.hidden) { sinceRefresh = 0; refresh(); }
+  }, 5000);
+
+  // The elapsed time on a record counts up between refreshes.
+  setInterval(function () {
+    document.querySelectorAll(".times .now[data-pos]").forEach(function (el) {
+      if (!el.dataset.t0) el.dataset.t0 = Date.now();
+      if (el.dataset.playing !== "1") return;
+      var ms = Math.min(parseInt(el.dataset.pos, 10) + Date.now() - el.dataset.t0, parseInt(el.dataset.max, 10));
+      var s = Math.floor(ms / 1000);
+      el.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+    });
+  }, 1000);
 
   // Buttons, sliders and forms on a page send their change in the background
   // and swap in the result, so the page does not reload or jump to the top.

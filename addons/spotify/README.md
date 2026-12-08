@@ -56,8 +56,8 @@ The record appears. You only connect once; Winston stays signed in until you cho
 
 - The record spins while music plays and the tonearm rests on it.
 - Use the buttons for previous, play/pause and next.
-- Winston checks Spotify once a minute, so a track change made elsewhere can take up
-  to a minute to show. Pressing a button updates it straight away, and so does
+- Winston checks Spotify every 10 seconds, so a track change made elsewhere shows
+  within about 20 seconds. Pressing a button updates it straight away, and so does
   **Refresh**.
 
 ## Choosing a playlist

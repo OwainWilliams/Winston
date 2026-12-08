@@ -35,6 +35,7 @@ them on.
 | `name` | Shown in the menu and on the home card. Required. |
 | `run` | The program and its arguments, as a list. Required. It runs inside the add-on's folder. A program in that folder is used before one on the PATH. |
 | `every_minutes` | How often to run. Minimum and default: 1. |
+| `every_seconds` | Optional. Run this often instead, at least 5. The add-on's page then refreshes this often too. Use it only where fresh data matters, as it runs your program all day. |
 | `settings` | Optional fields shown on the Settings page. Keys are capitals, numbers and underscores. `secret` ones are masked. All values are stored encrypted. |
 
 ## 2. What your program receives
@@ -92,7 +93,7 @@ A `record` block draws a spinning record with a tonearm, a progress bar and butt
               { "id": "next", "label": "Next track", "glyph": "next" }] }
 ```
 
-The record spins and the progress bar moves while `playing` is true. `glyph` is `previous`, `play`, `pause` or `next`; a button with no glyph shows its label. Buttons work like any other action. An add-on runs at most once a minute, so the record catches up with changes at that pace.
+The record spins and the progress bar moves while `playing` is true. `glyph` is `previous`, `play`, `pause` or `next`; a button with no glyph shows its label. Buttons work like any other action. The elapsed time counts up on the page between runs, so a slow schedule does not freeze it; a change in what is playing shows at the add-on's own run pace.
 
 If the program fails, prints something that is not JSON, or takes too long,
 Winston shows the problem on the card and keeps the last good result.

@@ -50,6 +50,7 @@ type Addon struct {
 	Version      string         `json:"version"`
 	Run          []string       `json:"run"`
 	EveryMinutes int            `json:"every_minutes"`
+	EverySeconds int            `json:"every_seconds"` // optional, at least 5; wins over every_minutes
 	Settings     []AddonSetting `json:"settings"`
 	Enabled      bool           `json:"enabled"`
 	Result       *AddonResult   `json:"result"`
@@ -132,6 +133,10 @@ func (a *Addons) scan() {
 			ad.Error = ""
 		}
 		ad.Name, ad.Version, ad.Run, ad.EveryMinutes, ad.Settings = m.Name, m.Version, m.Run, max(m.EveryMinutes, 1), nil
+		ad.EverySeconds = 0
+		if m.EverySeconds > 0 {
+			ad.EverySeconds = max(m.EverySeconds, 5)
+		}
 		for _, s := range m.Settings {
 			if settingKey.MatchString(s.Key) {
 				ad.Settings = append(ad.Settings, AddonSetting{Key: s.Key, Label: s.Label, Secret: s.Secret})
@@ -228,7 +233,11 @@ func (a *Addons) loop() {
 		a.mu.Lock()
 		var due []string
 		for id, ad := range a.addons {
-			if ad.Enabled && time.Now().Unix()-ad.LastRun >= int64(ad.EveryMinutes)*60 {
+			gap := int64(ad.EveryMinutes) * 60
+			if ad.EverySeconds > 0 {
+				gap = int64(ad.EverySeconds)
+			}
+			if ad.Enabled && time.Now().Unix()-ad.LastRun >= gap {
 				due = append(due, id)
 			}
 		}
@@ -236,7 +245,7 @@ func (a *Addons) loop() {
 		for _, id := range due {
 			go a.run(id, "", nil)
 		}
-		time.Sleep(10 * time.Second)
+		time.Sleep(5 * time.Second)
 	}
 }
 

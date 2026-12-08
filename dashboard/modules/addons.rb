@@ -30,6 +30,7 @@ end
 get "/addons/:id" do
   @refresh = true
   @addon = @addons["addons"].find { |a| a["id"] == params[:id] && a["enabled"] } or halt 404, "No such add-on"
+  @refresh_every = @addon["every_seconds"].to_i if @addon["every_seconds"].to_i.positive?
   @result = @addon["result"] || {}
   erb :"addons/show"
 end
