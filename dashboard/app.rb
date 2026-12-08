@@ -35,8 +35,8 @@ $hub_token = nil
 HUB = URI(ENV.fetch("WINSTON_HUB", "http://127.0.0.1:7374"))
 MODULES = [] # filled by add_module, in the order they appear in the menu
 
-def add_module(id:, title:, target: nil)
-  MODULES << { id: id, title: title, path: "/#{id}", target: target }
+def add_module(id:, title:, path: "/#{id}", target: nil)
+  MODULES << { id: id, title: title, path: path, target: target }
 end
 
 class HubDown < StandardError; end

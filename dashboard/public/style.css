@@ -247,14 +247,3 @@ main.busy { opacity: .6; transition: opacity .2s; cursor: progress; }
 .times { display: flex; justify-content: space-between; font: 13px var(--mono); color: var(--muted); }
 .transport { display: flex; gap: 12px; margin-top: 12px; }
 .transport button { min-width: 56px; font-size: 20px; }
-
-/* Turntable (the browser player page) */
-main.tt, main.tt #app { display: grid; gap: 20px; }
-.progress.seek { cursor: pointer; height: 12px; }
-.transport { align-items: center; flex-wrap: wrap; }
-.vol { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.vol input { width: 140px; }
-.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
-button.pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; min-height: 0; text-align: left; text-transform: none; letter-spacing: .02em; }
-button.pick strong { font: 600 16px var(--head); color: #fff; }
-button.pick.on { background: rgba(80, 215, 255, .2); box-shadow: var(--glow); }
