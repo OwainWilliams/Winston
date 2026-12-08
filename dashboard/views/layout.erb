@@ -15,7 +15,7 @@
   </a>
   <nav>
     <a href="/" class="<%= 'here' if here?('/') %>">Home</a>
-    <% @menu.to_a.each do |t| %><a href="<%= h t[:path] %>" class="<%= 'here' if here?(t[:path]) %>" draggable="true" data-id="<%= h t[:id] %>" title="Drag to reorder"><%= h t[:title] %></a><% end %>
+    <% @menu.to_a.each do |t| %><a href="<%= h t[:path] %>"<% if t[:target] %> target="<%= h t[:target] %>"<% end %> class="<%= 'here' if here?(t[:path]) %>" draggable="true" data-id="<%= h t[:id] %>" title="Drag to reorder"><%= h t[:title] %></a><% end %>
     <a href="/settings" class="<%= 'here' if here?('/settings') %>">Settings</a>
   </nav>
   <% if @addons && @addons.dig("update", "available") %><a class="badge heating" href="/settings#updates">Update available</a><% end %>

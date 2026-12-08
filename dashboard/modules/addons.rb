@@ -15,7 +15,7 @@ before do
   next if request.post?
   @addons = hub_get("/api/shell")
   @demo = @addons["demo"]
-  tabs = MODULES.map { |m| { id: m[:id], title: m[:title], path: m[:path] } } +
+  tabs = MODULES.map { |m| { id: m[:id], title: m[:title], path: m[:path], target: m[:target] } } +
          @addons["addons"].select { |a| a["enabled"] }.map { |a| { id: "addon-#{a['id']}", title: a["name"], path: "/addons/#{a['id']}" } }
   order = @addons["order"]
   @menu = tabs.sort_by.with_index { |t, i| [order.index(t[:id]) || order.size, i] }

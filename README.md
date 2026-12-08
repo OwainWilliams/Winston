@@ -10,6 +10,7 @@ place to check on things and act on them. It runs entirely on your own PC.
 | **Heating** | Hive thermostat and radiator valves: temperatures, targets, modes, boost, schedule and history |
 | **Websites** | Checks your sites every minute: up or down, response time, 24-hour history |
 | **GitHub** | Open pull requests and issues across your account and every organisation you belong to, with review and check status |
+| **Turntable** | A Spotify player in its own window: a spinning record and tonearm that react instantly because the page is itself a Spotify device. Needs Premium and Chrome or Edge; sign-in stays in the browser |
 
 | Heating | Websites |
 |---|---|
