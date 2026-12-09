@@ -35,8 +35,8 @@ $hub_token = nil
 HUB = URI(ENV.fetch("WINSTON_HUB", "http://127.0.0.1:7374"))
 MODULES = [] # filled by add_module, in the order they appear in the menu
 
-def add_module(id:, title:)
-  MODULES << { id: id, title: title, path: "/#{id}" }
+def add_module(id:, title:, path: "/#{id}", target: nil)
+  MODULES << { id: id, title: title, path: path, target: target }
 end
 
 class HubDown < StandardError; end
@@ -141,4 +141,4 @@ get "/settings" do
 end
 
 # The modules, in menu order. Add new ones here.
-%w[heating websites github addons].each { |name| require_relative "modules/#{name}" }
+%w[heating websites github addons turntable].each { |name| require_relative "modules/#{name}" }

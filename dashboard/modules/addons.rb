@@ -15,7 +15,7 @@ before do
   next if request.post?
   @addons = hub_get("/api/shell")
   @demo = @addons["demo"]
-  tabs = MODULES.map { |m| { id: m[:id], title: m[:title], path: m[:path] } } +
+  tabs = MODULES.map { |m| { id: m[:id], title: m[:title], path: m[:path], target: m[:target] } } +
          @addons["addons"].select { |a| a["enabled"] }.map { |a| { id: "addon-#{a['id']}", title: a["name"], path: "/addons/#{a['id']}" } }
   order = @addons["order"]
   @menu = tabs.sort_by.with_index { |t, i| [order.index(t[:id]) || order.size, i] }
@@ -30,6 +30,7 @@ end
 get "/addons/:id" do
   @refresh = true
   @addon = @addons["addons"].find { |a| a["id"] == params[:id] && a["enabled"] } or halt 404, "No such add-on"
+  @refresh_every = @addon["every_seconds"].to_i if @addon["every_seconds"].to_i.positive?
   @result = @addon["result"] || {}
   erb :"addons/show"
 end
