@@ -10,7 +10,7 @@ place to check on things and act on them. It runs entirely on your own PC.
 | **Heating** | Hive thermostat and radiator valves: temperatures, targets, modes, boost, schedule and history |
 | **Websites** | Checks your sites every minute: up or down, response time, 24-hour history |
 | **GitHub** | Open pull requests and issues across your account and every organisation you belong to, with review and check status |
-| **Turntable** | A menu link that opens the separate [Spotify Turntable](https://github.com/OwainWilliams/spotifyTurntable) app (port 4545) in its own window |
+| **Turntable** | A menu link that opens the separate [Spotify Turntable](https://github.com/OwainWilliams/spotifyTurntable) app (port 4545) in its own window. The tab shows only while that app is running, and can be hidden in Settings |
 
 | Heating | Websites |
 |---|---|

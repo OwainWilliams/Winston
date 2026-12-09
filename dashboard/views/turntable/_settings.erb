@@ -1,0 +1,6 @@
+<% hidden = @addons["hidden"].to_a.include?("turntable") %>
+<p class="lead">A tab that opens the separate <a href="https://github.com/OwainWilliams/spotifyTurntable" target="_blank" rel="noopener">Spotify Turntable</a> app. It only appears while that app is running on this PC.</p>
+<p class="muted">The Turntable app is <strong><%= turntable_running? ? "running" : "not running" %></strong>. The tab is <strong><%= hidden ? "hidden" : turntable_running? ? "showing" : "set to show when it runs" %></strong>.</p>
+<form method="post" action="/turntable/hidden">
+  <button class="btn outline" name="hidden" value="<%= !hidden %>"><%= hidden ? "Show the Turntable tab" : "Hide the Turntable tab" %></button>
+</form>

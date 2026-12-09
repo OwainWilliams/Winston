@@ -17,6 +17,8 @@ before do
   @demo = @addons["demo"]
   tabs = MODULES.map { |m| { id: m[:id], title: m[:title], path: m[:path], target: m[:target] } } +
          @addons["addons"].select { |a| a["enabled"] }.map { |a| { id: "addon-#{a['id']}", title: a["name"], path: "/addons/#{a['id']}" } }
+  # Leave out tabs that are hidden in Settings, and links to apps that are not running.
+  tabs.reject! { |t| @addons["hidden"].to_a.include?(t[:id]) || (t[:id] == "turntable" && !turntable_running?) }
   order = @addons["order"]
   @menu = tabs.sort_by.with_index { |t, i| [order.index(t[:id]) || order.size, i] }
 end

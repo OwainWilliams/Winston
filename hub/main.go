@@ -68,17 +68,21 @@ func main() {
 	var menuMu sync.Mutex
 	var menu []string
 	json.Unmarshal(app.loadSecret("menu-order"), &menu)
+	// Tabs the user has chosen not to show.
+	hidden := []string{}
+	json.Unmarshal(app.loadSecret("menu-hidden"), &hidden)
 	// Everything the dashboard needs to draw its frame, in one call: the add-ons,
 	// the menu order and whether this is demo mode.
 	mux.HandleFunc("GET /api/shell", func(w http.ResponseWriter, r *http.Request) {
 		addons.scan()
 		menuMu.Lock()
 		order := append([]string{}, menu...)
+		hide := append([]string{}, hidden...)
 		menuMu.Unlock()
 		updater.mu.Lock()
 		update := updater.status()
 		updater.mu.Unlock()
-		reply(w, 200, map[string]any{"dir": addons.dir, "addons": addons.list(), "order": order, "demo": app.demo, "update": update})
+		reply(w, 200, map[string]any{"dir": addons.dir, "addons": addons.list(), "order": order, "hidden": hide, "demo": app.demo, "update": update})
 	})
 
 	mux.HandleFunc("POST /api/menu", func(w http.ResponseWriter, r *http.Request) {
@@ -92,6 +96,32 @@ func main() {
 		menuMu.Lock()
 		menu = in.Order
 		menuMu.Unlock()
+		reply(w, 200, map[string]bool{"ok": true})
+	})
+	// Hides a tab, or shows it again.
+	mux.HandleFunc("POST /api/menu/hidden", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID     string
+			Hidden bool
+		}
+		json.NewDecoder(r.Body).Decode(&in)
+		menuMu.Lock()
+		defer menuMu.Unlock()
+		kept := []string{}
+		for _, id := range hidden {
+			if id != in.ID {
+				kept = append(kept, id)
+			}
+		}
+		if in.Hidden && in.ID != "" {
+			kept = append(kept, in.ID)
+		}
+		data, _ := json.Marshal(kept)
+		if err := app.saveSecret("menu-hidden", data); err != nil {
+			fail(w, 500, err)
+			return
+		}
+		hidden = kept
 		reply(w, 200, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, r *http.Request) {
