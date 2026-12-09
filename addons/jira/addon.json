@@ -1,0 +1,12 @@
+{
+  "name": "Jira",
+  "version": "1.0.0",
+  "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "jira.ps1"],
+  "every_minutes": 5,
+  "settings": [
+    { "key": "SITE", "label": "Jira site (for example yourcompany.atlassian.net)" },
+    { "key": "EMAIL", "label": "Your Atlassian account email" },
+    { "key": "API_TOKEN", "label": "API token", "secret": true,
+      "link": "https://id.atlassian.com/manage-profile/security/api-tokens", "link_text": "Create an API token at id.atlassian.com" }
+  ]
+}

@@ -21,6 +21,16 @@
       ]
     },
     {
+      "id": "jira",
+      "name": "Jira",
+      "description": "Your open Jira Cloud tickets, grouped by project, with status, priority and due dates. Needs your site, email and a free API token.",
+      "version": "1.0.0",
+      "files": [
+        "addon.json",
+        "jira.ps1"
+      ]
+    },
+    {
       "id": "spotify",
       "name": "Spotify",
       "description": "What is playing on Spotify as a spinning record, with previous, play/pause, next and a playlist picker. Needs a free Spotify developer app; playback buttons need Premium.",
