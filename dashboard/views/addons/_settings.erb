@@ -17,6 +17,7 @@
       <form method="post" action="/addons/<%= h a["id"] %>/settings" class="stack">
         <% a["settings"].each do |s| %>
           <label for="<%= h a["id"] %>-<%= h s["key"] %>"><%= h(s["label"].to_s.empty? ? s["key"] : s["label"]) %></label>
+          <% if (link = safe_url(s["link"])) %><p class="muted"><a href="<%= h link %>" target="_blank" rel="noopener"><%= h(s["link_text"].to_s.empty? ? link : s["link_text"]) %></a></p><% end %>
           <input id="<%= h a["id"] %>-<%= h s["key"] %>" name="values[<%= h s["key"] %>]" type="<%= s["secret"] ? "password" : "text" %>" value="<%= h s["value"] %>" placeholder="<%= "Saved. Leave blank to keep it." if s["secret"] && s["set"] %>" autocomplete="off">
         <% end %>
         <button class="btn outline">Save settings</button>

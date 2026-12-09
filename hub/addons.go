@@ -26,8 +26,12 @@ type AddonSetting struct {
 	Key    string `json:"key"`
 	Label  string `json:"label"`
 	Secret bool   `json:"secret"`
-	Value  string `json:"value"` // filled for the dashboard; blank for secrets
-	Set    bool   `json:"set"`
+	// Link and LinkText show a clickable link under the label, for example
+	// to the page where an API token is created.
+	Link     string `json:"link,omitempty"`
+	LinkText string `json:"link_text,omitempty"`
+	Value    string `json:"value"` // filled for the dashboard; blank for secrets
+	Set      bool   `json:"set"`
 }
 
 type AddonAction struct {
@@ -134,7 +138,7 @@ func (a *Addons) scan() {
 		ad.Name, ad.Version, ad.Run, ad.EveryMinutes, ad.Settings = m.Name, m.Version, m.Run, max(m.EveryMinutes, 1), nil
 		for _, s := range m.Settings {
 			if settingKey.MatchString(s.Key) {
-				ad.Settings = append(ad.Settings, AddonSetting{Key: s.Key, Label: s.Label, Secret: s.Secret})
+				ad.Settings = append(ad.Settings, AddonSetting{Key: s.Key, Label: s.Label, Secret: s.Secret, Link: s.Link, LinkText: s.LinkText})
 			}
 		}
 		ad.Enabled = a.stateOf(id).Enabled
