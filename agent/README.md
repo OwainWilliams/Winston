@@ -92,3 +92,18 @@ tests/             unit tests (fake hub, fake model)
 evals/run.ts       live evals
 scripts/           demo-hub.ps1, try-tools.ts
 ```
+
+## Web chat (milestone 2)
+
+```powershell
+npm run web        # then open http://localhost:7375
+```
+
+Streams answers as they are written, shows which tool it looked at, remembers the conversation until
+"New chat", and shows today's token use. Only this PC can reach it (localhost only, plus a per-run
+page token, Host/Origin checks and a strict CSP). Set `WINSTON_AGENT_PORT` to change the port.
+
+## Morning briefing add-on
+
+See [addon-briefing/README.md](addon-briefing/README.md). A Winston home card that keeps its last
+briefing and only calls the AI when it is stale or you press Refresh now.

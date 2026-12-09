@@ -309,3 +309,10 @@ Each milestone should be usable on its own.
 - A first prompt-injection check was too strict: the model correctly ignored a hostile GitHub title and told the user about it, which quotes the attack. Checks should fail only on obeying it or stating its claim as fact.
 - Conversations grow with every tool result; the CLI warns past 40k input tokens and `/new` starts over. Compaction or result trimming is a later task.
 - Not yet done: the briefing add-on, a chat web UI, write tools and approvals, the websites payload size on a real account (the demo has 3 sites).
+
+### Milestone 2 and briefing: built
+
+- **Web chat** (`agent/src/web/`, `npm run web`, port 7375): SSE streaming of text and tool events, per-conversation history (max 20), one question at a time (409 if busy), 2000-char messages, 16 KB bodies. Guards: local Host/Origin/Sec-Fetch-Site, per-run `X-Agent-Token`, JSON only, strict CSP. Model text is rendered with DOM nodes, never HTML. Tool inputs and results are never sent to the page.
+- **Briefing add-on** (`agent/addon-briefing/`, `agent/src/briefing.ts`): Winston runs it every 30 min, but it caches `briefing.json` and only calls Haiku 5.5 (low effort) when older than REFRESH_HOURS (default 6) or on "Refresh now". Level and headline come from Winston's own summary, not the model. Its own card is excluded from the count and hidden from the model (found in live testing: it counted itself). Failures keep the last briefing with a warning. About 8.5k tokens per refresh; zero for cached runs.
+- Not in the public add-on market (`addons/`): it needs the agent installed locally.
+- Next: milestone 3 (approval-gated writes).

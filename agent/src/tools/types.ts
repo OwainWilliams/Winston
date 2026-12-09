@@ -5,6 +5,8 @@ export interface ToolContext {
   hub: HubClient;
   /** Current time in unix seconds. Injected so tests are repeatable. */
   now: () => number;
+  /** Winston areas (summary ids) to hide from get_overview, e.g. the briefing's own card. */
+  excludeModules?: string[];
 }
 
 /** A tool the model may call. Milestone 1 has read-only tools only. */

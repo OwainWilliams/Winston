@@ -1,0 +1,10 @@
+{
+  "name": "Briefing",
+  "version": "0.1.0",
+  "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "briefing.ps1"],
+  "every_minutes": 30,
+  "settings": [
+    { "key": "AGENT_DIR", "label": "Full path to the agent folder (the one with package.json)" },
+    { "key": "REFRESH_HOURS", "label": "Hours between new briefings (1 to 48, default 6)" }
+  ]
+}

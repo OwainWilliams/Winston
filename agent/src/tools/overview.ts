@@ -15,13 +15,16 @@ export const getOverview = defineTool({
   schema: z.object({}),
   async run(_input, ctx) {
     const data = await ctx.hub.get<SummaryReply>("/api/summary");
-    const modules = (data.modules ?? []).map((m) => ({
-      id: m.id,
-      title: m.title,
-      level: m.level,
-      headline: m.headline,
-      detail: m.detail,
-    }));
+    const hidden = ctx.excludeModules ?? [];
+    const modules = (data.modules ?? [])
+      .filter((m) => !hidden.includes(m.id))
+      .map((m) => ({
+        id: m.id,
+        title: m.title,
+        level: m.level,
+        headline: m.headline,
+        detail: m.detail,
+      }));
     return {
       demo_mode: data.demo === true,
       needs_attention: modules.filter((m) => m.level === "warn" || m.level === "bad").map((m) => m.id),

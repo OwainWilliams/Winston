@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "tsx src/cli.ts",
+    "web": "tsx src/web.ts",
+    "briefing": "tsx src/briefing-main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "tsx evals/run.ts",

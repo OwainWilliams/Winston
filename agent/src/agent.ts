@@ -16,11 +16,19 @@ type Response = Anthropic.Beta.BetaMessage;
 
 /** The one thing the loop needs from the API. Tests swap in a fake. */
 export interface ModelClient {
-  create(params: CreateParams): Promise<Response>;
+  /** With `onText`, the reply is streamed and each piece of text is passed to it as it arrives. */
+  create(params: CreateParams, onText?: (delta: string) => void): Promise<Response>;
 }
 
 export function createModelClient(client: Anthropic = new Anthropic()): ModelClient {
-  return { create: (params) => client.beta.messages.create(params) };
+  return {
+    create(params, onText) {
+      if (!onText) return client.beta.messages.create(params);
+      const stream = client.beta.messages.stream(params);
+      stream.on("text", (delta) => onText(delta));
+      return stream.finalMessage();
+    },
+  };
 }
 
 /** A conversation: the message history the API needs on every call. */
@@ -30,7 +38,9 @@ export class Conversation {
 
 export type AgentEvent =
   | { type: "tool"; name: string; input: unknown; isError: boolean }
-  | { type: "model"; tokens: number; inputTokens: number; stopReason: string | null };
+  | { type: "model"; tokens: number; inputTokens: number; stopReason: string | null }
+  /** Only sent when `streamText` is on. Text from a call that ends in a refusal is not kept: show the final result. */
+  | { type: "text"; delta: string };
 
 export interface AgentDeps {
   model: ModelClient;
@@ -39,6 +49,8 @@ export interface AgentDeps {
   budget: Budget;
   log?: Logger;
   onEvent?: (event: AgentEvent) => void;
+  /** Stream the model's text to `onEvent` as it is written (used by the web page). */
+  streamText?: boolean;
   /** Local time as text, added to each question so "last night" means something. */
   clockText?: () => string;
 }
@@ -135,16 +147,19 @@ export async function ask(conv: Conversation, question: string, deps: AgentDeps)
 
     let response: Response;
     try {
-      response = await model.create({
-        model: config.model,
-        max_tokens: config.maxOutputTokens,
-        system: SYSTEM_PROMPT,
-        tools: toolDefinitions,
-        messages: conv.messages,
-        output_config: { effort: config.effort },
-        cache_control: { type: "ephemeral" },
-        ...(config.refusalFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
-      });
+      response = await model.create(
+        {
+          model: config.model,
+          max_tokens: config.maxOutputTokens,
+          system: SYSTEM_PROMPT,
+          tools: toolDefinitions,
+          messages: conv.messages,
+          output_config: { effort: config.effort },
+          cache_control: { type: "ephemeral" },
+          ...(config.refusalFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+        },
+        deps.streamText && onEvent ? (delta) => onEvent({ type: "text", delta }) : undefined,
+      );
     } catch (err) {
       await log.log("api_error", { error: err instanceof Error ? err.message : String(err) });
       return stop("error", explainError(err));
