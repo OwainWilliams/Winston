@@ -1,0 +1,27 @@
+{
+  "name": "winston-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local, read-only chat agent for Winston (milestone 1).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "eval": "tsx evals/run.ts",
+    "demo-hub": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/demo-hub.ps1"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

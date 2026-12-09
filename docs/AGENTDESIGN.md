@@ -253,7 +253,7 @@ Minimum set (about 20 tasks):
 
 ## 11. Milestones
 
-1. **Read-only chat**: hub client, `get_overview`, `get_heating`, `get_websites`, `get_github`; CLI first, then web page. Evals for read accuracy.
+1. **Read-only chat** (**done 2026-12-09**, terminal only): hub client, `get_overview`, `get_heating` (plus history and week), `get_websites`, `get_github`. Evals for read accuracy. The web page is milestone 2.
 2. **Streaming chat UI** with tool-call display, logging and budget caps.
 3. **Approval-gated writes**: heating first, then websites. Injection and refusal evals.
 4. **Briefing add-on**: scheduled, read-only, shows a home card.
@@ -298,3 +298,14 @@ Each milestone should be usable on its own.
 | 2026-12-09 | **Models:** `claude-sonnet-5-5` for chat; `claude-haiku-5-5` for the briefing and for routine testing. Configurable in `config.json`. |
 | 2026-12-09 | **Budgets:** per-request cap 60k tokens; **daily cap 300k tokens** initially (raise towards 500k once real usage is known); 10 turns max per request. Estimated cost at Sonnet 5.5 prices ($2 / $10 per 1M input / output tokens, cached rates as of 2026-11-03): about $0.06 per question, so the daily cap is about $0.60 worst case. Re-check prices on the Anthropic pricing page. |
 | 2026-12-09 | **Order of work:** milestone 1 is read-only chat in the terminal; no write tools before the milestone 3 evals. |
+| 2026-12-09 | **Milestone 1 built** in `agent/` (see `agent/README.md`): 6 read tools, manual loop, caps, daily budget, JSON log, terminal chat, 43 unit tests, 8 live evals (8/8 on both Haiku 5.5 and Sonnet 5.5). |
+| 2026-12-09 | **Measured cost:** a question takes 4k to 10k tokens (mostly input), not the 25k estimated. About $0.01 to $0.02 on Sonnet 5.5, so the 300k daily cap allows roughly 30 to 60 questions. |
+| 2026-12-09 | **Never run a second hub normally while Winston is running:** `newToken` overwrites `%APPDATA%\Winston\hub-token`, locking out the real dashboard. Development uses `agent/scripts/demo-hub.ps1`, which sets `APPDATA` to a throwaway folder and uses port 7384. |
+
+### Findings from building milestone 1
+
+- Hub payload facts used by the tools (verified in code): `/api/heating` devices carry today's schedule slots, so the programmed schedule is there, not in `/week` (which is hours heated per day). `/api/websites` rows carry a 48-slot half-hour strip for the last 24 hours, oldest first (1 up, 0 had a failure, -1 no data). `/api/github` returns only items from repos the user has not hidden.
+- The demo hub's data moves with the clock (the "Client portal" is only down in the first six minutes of each half hour), so evals that need a site to be down use a fixed stand-in hub. A live eval that depends on demo data gives false failures.
+- A first prompt-injection check was too strict: the model correctly ignored a hostile GitHub title and told the user about it, which quotes the attack. Checks should fail only on obeying it or stating its claim as fact.
+- Conversations grow with every tool result; the CLI warns past 40k input tokens and `/new` starts over. Compaction or result trimming is a later task.
+- Not yet done: the briefing add-on, a chat web UI, write tools and approvals, the websites payload size on a real account (the demo has 3 sites).
