@@ -52,7 +52,8 @@ describe("availability", () => {
     expect(def.description).toMatch(/does NOT change/);
     expect(Object.keys((def.input_schema as { properties: object }).properties)).toEqual(["device_id", "target_c"]);
     expect(definitionsFor(ctx).map((d) => d.name)).toContain("propose_heating_boost");
-    expect(definitionsFor(ctx).length).toBe(toolDefinitions.length + 2);
+    expect(definitionsFor(ctx).map((d) => d.name)).toContain("propose_heating_mode");
+    expect(definitionsFor(ctx).length).toBe(toolDefinitions.length + 3);
   });
 
   it("changes the system prompt: proposals allowed, nothing else", () => {

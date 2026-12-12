@@ -54,6 +54,9 @@ function setup(
       if (opts.boost) return opts.boost(id, minutes);
       return { minutes, after: { id, name: "Office", target: 22, mode: "BOOST", boost_mins: minutes }, confirmed: true };
     },
+    async setMode(id, mode) {
+      return { mode, after: { id, name: "Office", target: 20, mode }, confirmed: true };
+    },
   };
   const events: { event: string; data?: Record<string, unknown> }[] = [];
   const log: Logger = { async log(event, data) { events.push({ event, data }); } };

@@ -102,13 +102,14 @@ describe("the writer's boost", () => {
     expect(tr.calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
-  it("can reach no route except target and boost", async () => {
+  it("can reach no route except target, boost and mode", async () => {
     const tr = transport(() => ({ devices: [] }));
     const w = createHeatingWriter(tr);
     await w.boost("dev-1", 30);
     await w.setTarget("dev-1", 20);
+    await w.setMode("dev-1", "OFF");
     const posts = tr.calls.filter((c) => c.method === "POST").map((c) => c.route);
-    expect(posts).toEqual(["/api/heating/devices/dev-1/boost", "/api/heating/devices/dev-1/target"]);
+    expect(posts).toEqual(["/api/heating/devices/dev-1/boost", "/api/heating/devices/dev-1/target", "/api/heating/devices/dev-1/mode"]);
   });
 });
 
@@ -155,11 +156,11 @@ describe("proposing a boost", () => {
     expect(boostCard(device({ target: 7, mode: "OFF" }) as never, 30).lines[2]).toBe("Change: boost for 30 minutes, target 7 °C → 22 °C");
   });
 
-  it("always tells the user the boost ends by itself, that Hive decides what follows, and that it cannot be cancelled here", () => {
+  it("always tells the user the boost ends by itself, that Hive decides what follows, and how to cancel it early", () => {
     const w = boostCard(device() as never, 30).warnings.join(" ");
     expect(w).toMatch(/ends by itself/);
     expect(w).toMatch(/Hive then decides/);
-    expect(w).toMatch(/cannot cancel a boost/);
+    expect(w).toMatch(/To cancel it early, ask to switch Office to another mode \(or use the Hive app\)/);
   });
 
   it("warns for an OFF radiator and for one on a schedule", () => {
@@ -237,6 +238,9 @@ describe("approving a boost", () => {
         boosts.push({ id, minutes });
         return boost ? boost(id, minutes) : { minutes, after: { id, name: "Office", target: 22, mode: "BOOST", boost_mins: minutes }, confirmed: true };
       },
+      async setMode(id, mode) {
+        return { mode, after: { id, name: "Office", target: 20, mode }, confirmed: true };
+      },
     };
     const pending = new PendingStore({ dir, now: () => t });
     const deps: ApproveDeps = { pending, hub, writer };
@@ -285,7 +289,7 @@ describe("approving a boost", () => {
   it("refuses a stored boost with a bad length, and a kind it does not know", async () => {
     const s = setup();
     expect(await approveAction(await propose(s.pending, { device_id: "dev-office", minutes: 600 }), s.deps)).toMatchObject({ status: "refused", reason: "bad_params" });
-    expect(await approveAction(await propose(s.pending, { device_id: "dev-office", minutes: 60 }, "heating.mode"), s.deps)).toMatchObject({ status: "refused", reason: "unsupported" });
+    expect(await approveAction(await propose(s.pending, { device_id: "dev-office", minutes: 60 }, "heating.schedule"), s.deps)).toMatchObject({ status: "refused", reason: "unsupported" });
     expect(s.boosts).toHaveLength(0);
   });
 

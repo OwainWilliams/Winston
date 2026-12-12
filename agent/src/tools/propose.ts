@@ -11,9 +11,12 @@ import {
   BOOST_TARGET_FLOOR,
   checkBoostMinutes,
   checkDeviceId,
+  checkMode,
   checkTarget,
+  MODES,
   TARGET_MAX,
   TARGET_MIN,
+  type Mode,
 } from "../heating-write.js";
 import type { Card } from "../pending.js";
 import { defineTool, ToolRefusal } from "./types.js";
@@ -75,7 +78,7 @@ export function boostCard(d: Device, minutes: number): Card {
   }
   warnings.push(
     `The boost lasts ${minutes} minutes and ends by itself. Hive then decides what ${name} goes back to ` +
-      "(normally its earlier mode and target), so check it afterwards. Winston's assistant cannot cancel a boost: use the Hive app.",
+      `(normally its earlier mode and target), so check it afterwards. To cancel it early, ask to switch ${name} to another mode (or use the Hive app).`,
   );
   return {
     title: `Boost ${name} for ${minutes} minutes`,
@@ -87,6 +90,94 @@ export function boostCard(d: Device, minutes: number): Card {
     warnings,
   };
 }
+
+/**
+ * The mode card. The hub's mode route sends only the mode: what target the radiator then uses is
+ * Hive's decision (seen in the boost trial: an OFF radiator kept a boost's 22 °C for a few minutes).
+ * So the card shows the target Winston shows now and says Hive decides, rather than promising one.
+ */
+export function modeCard(d: Device, mode: Mode): Card {
+  const name = untrusted(d.name, 60) || "Radiator";
+  const warnings: string[] = [];
+  if (d.mode === "BOOST") {
+    warnings.push(`A boost is running (${d.boost_mins ?? "?"} minutes left). This cancels it.`);
+  }
+  if (d.mode === "OFF") {
+    warnings.push(`${name} is switched OFF. This turns it on.`);
+  }
+  if (mode === "OFF") {
+    warnings.push(`${name} will stop heating until it is switched back on.`);
+  } else if (mode === "MANUAL") {
+    warnings.push(
+      `Winston shows a target of ${deg(d.target)} (room at ${deg(d.temp)}). Hive decides the target after the switch, ` +
+        "and the radiator heats whenever the room is below it. Check afterwards.",
+    );
+  } else {
+    warnings.push(`${name} will follow its schedule: the schedule decides the target and when it heats.`);
+  }
+  return {
+    title: `Switch ${name} to ${mode.toLowerCase()}`,
+    lines: [
+      `Radiator: ${name}`,
+      `Now: ${d.mode.toLowerCase()} mode, target ${deg(d.target)}, room at ${deg(d.temp)}`,
+      `Change: mode ${d.mode.toLowerCase()} → ${mode.toLowerCase()}`,
+    ],
+    warnings,
+  };
+}
+
+export const proposeHeatingMode = defineTool({
+  name: "propose_heating_mode",
+  description:
+    "Propose switching ONE radiator's mode: SCHEDULE (follow its schedule), MANUAL (hold a fixed " +
+    "target) or OFF. This also ends a running boost, so it is how a boost is cancelled. This does NOT " +
+    "change anything: it shows the user an approval card, and nothing happens unless they press Approve. " +
+    "Radiators only: the main thermostat cannot be switched from here. Needs the exact device id from " +
+    "get_heating and a mode the user actually asked for: 'turn it off' is OFF, 'back on its schedule' is " +
+    "SCHEDULE. If they only say 'turn it on' or 'cancel the boost', ask which mode they want.",
+  schema: z.object({
+    device_id: z.string().describe("The device id exactly as returned by get_heating."),
+    mode: z.enum(MODES).describe("SCHEDULE, MANUAL or OFF, exactly as written."),
+  }),
+  async run(input, ctx) {
+    const pending = ctx.pending;
+    if (!pending) throw new ToolRefusal("Changes are switched off, so nothing can be proposed.");
+
+    if (!checkDeviceId(input.device_id)) {
+      throw new ToolRefusal("That is not a valid device id. Use get_heating to find the exact id.");
+    }
+    const checked = checkMode(input.mode);
+    if (!checked.ok) throw new ToolRefusal(checked.message);
+
+    const data = await ctx.hub.get<HeatingReply>("/api/heating");
+    if (!data.connected) throw new ToolRefusal("Hive is not connected, so nothing can be changed.");
+    const device = (data.devices ?? []).find((d) => d.id === input.device_id);
+    if (!device) throw new ToolRefusal("There is no device with that id. Use get_heating to find the exact id.");
+    const name = untrusted(device.name, 60);
+    if (device.online === false) throw new ToolRefusal(`${name} is offline, so it can't be changed.`);
+    if (device.kind === "thermostat") {
+      throw new ToolRefusal(`${name} is the main thermostat. Only individual radiators can be switched from here: use the Hive app for the thermostat.`);
+    }
+    if (device.mode === checked.mode) {
+      throw new ToolRefusal(`${name} is already in ${checked.mode.toLowerCase()} mode. Nothing to change.`);
+    }
+
+    const result = await pending.propose({
+      kind: "heating.mode",
+      params: { device_id: device.id, mode: checked.mode },
+      before: { target: device.target, mode: device.mode, name: device.name },
+      card: modeCard(device, checked.mode),
+    });
+    if (!result.ok) throw new ToolRefusal(result.message);
+
+    return {
+      status: "waiting_for_approval",
+      already_waiting: result.duplicate || undefined,
+      summary: result.action.card.title,
+      note: "Nothing has changed. The user sees an approval card and must press Approve. Tell them it is waiting for their approval; do not say it has been done.",
+    };
+  },
+});
 
 export const proposeHeatingBoost = defineTool({
   name: "propose_heating_boost",

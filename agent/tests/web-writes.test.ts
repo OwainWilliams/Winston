@@ -63,6 +63,9 @@ async function start(model: ModelClient, opts: { writesOn?: boolean; hub?: Recor
       boosts.push({ id, minutes });
       return { minutes, after: { id, name: "Office", target: 22, mode: "BOOST", boost_mins: minutes }, confirmed: true };
     },
+    async setMode(id, mode) {
+      return { mode, after: { id, name: "Office", target: 20, mode }, confirmed: true };
+    },
   };
   // A passed-in hub table is used as is (not copied), so a test can change the world later.
   const tools = ctxWith(opts.hub ?? { "/api/heating": { connected: true, devices: [OFFICE] } });
