@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { approveAction, rejectAction, type ApproveDeps } from "../src/approve.js";
-import type { HeatingWriter, WriteOutcome } from "../src/heating-write.js";
+import type { BoostOutcome, HeatingWriter, WriteOutcome } from "../src/heating-write.js";
 import { HubError, type HubClient } from "../src/hub.js";
 import type { Logger } from "../src/log.js";
 import { PendingStore } from "../src/pending.js";
@@ -26,7 +26,13 @@ interface World {
   failRead: boolean;
 }
 
-function setup(opts: { cap?: number; write?: (id: string, target: number) => Promise<WriteOutcome> } = {}) {
+function setup(
+  opts: {
+    cap?: number;
+    write?: (id: string, target: number) => Promise<WriteOutcome>;
+    boost?: (id: string, minutes: number) => Promise<BoostOutcome>;
+  } = {},
+) {
   const world: World = { devices: [dev()], connected: true, failRead: false };
   const hub: HubClient = {
     async get<T>(route: string): Promise<T> {
@@ -36,18 +42,24 @@ function setup(opts: { cap?: number; write?: (id: string, target: number) => Pro
     },
   };
   const writes: { id: string; target: number }[] = [];
+  const boosts: { id: string; minutes: number }[] = [];
   const writer: HeatingWriter = {
     async setTarget(id, target) {
       writes.push({ id, target });
       if (opts.write) return opts.write(id, target);
       return { requested: target, after: { id, name: "Office", target, mode: "MANUAL" }, confirmed: true };
     },
+    async boost(id, minutes) {
+      boosts.push({ id, minutes });
+      if (opts.boost) return opts.boost(id, minutes);
+      return { minutes, after: { id, name: "Office", target: 22, mode: "BOOST", boost_mins: minutes }, confirmed: true };
+    },
   };
   const events: { event: string; data?: Record<string, unknown> }[] = [];
   const log: Logger = { async log(event, data) { events.push({ event, data }); } };
   const pending = new PendingStore({ dir, now: () => t, dailyCap: opts.cap, log });
   const deps: ApproveDeps = { pending, hub, writer, log };
-  return { world, writes, events, pending, deps };
+  return { world, writes, boosts, events, pending, deps };
 }
 
 async function propose(pending: PendingStore, over: Record<string, unknown> = {}, kind = "heating.target") {

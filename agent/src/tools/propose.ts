@@ -5,13 +5,23 @@
 // model wrote, so the model cannot describe one change and get another approved.
 
 import { z } from "zod";
-import { checkDeviceId, checkTarget, TARGET_MAX, TARGET_MIN } from "../heating-write.js";
+import {
+  BOOST_MAX_MINUTES,
+  BOOST_MIN_MINUTES,
+  BOOST_TARGET_FLOOR,
+  checkBoostMinutes,
+  checkDeviceId,
+  checkTarget,
+  TARGET_MAX,
+  TARGET_MIN,
+} from "../heating-write.js";
 import type { Card } from "../pending.js";
 import { defineTool, ToolRefusal } from "./types.js";
 import { untrusted } from "./util.js";
 
 interface Device {
   id: string;
+  kind?: string;
   name: string;
   temp: number;
   target: number;
@@ -48,6 +58,87 @@ export function targetCard(d: Device, target: number): Card {
     warnings,
   };
 }
+
+/**
+ * The boost card. The target a boost leaves is worked out the way the hub does it (the higher of
+ * the current target and 22 °C), so the card says what will really happen. What a radiator does
+ * when the boost ends is Hive's behaviour, not Winston's, so the card says to check, not promise.
+ */
+export function boostCard(d: Device, minutes: number): Card {
+  const name = untrusted(d.name, 60) || "Radiator";
+  const boostTarget = Math.max(d.target, BOOST_TARGET_FLOOR);
+  const warnings: string[] = [];
+  if (d.mode === "OFF") {
+    warnings.push(`${name} is switched OFF. A boost will turn it on and heat it.`);
+  } else if (d.mode === "SCHEDULE") {
+    warnings.push(`${name} follows its schedule. The boost overrides the schedule until it ends.`);
+  }
+  warnings.push(
+    `The boost lasts ${minutes} minutes and ends by itself. Hive then decides what ${name} goes back to ` +
+      "(normally its earlier mode and target), so check it afterwards. Winston's assistant cannot cancel a boost: use the Hive app.",
+  );
+  return {
+    title: `Boost ${name} for ${minutes} minutes`,
+    lines: [
+      `Radiator: ${name}`,
+      `Now: target ${deg(d.target)}, ${d.mode.toLowerCase()} mode, room at ${deg(d.temp)}`,
+      `Change: boost for ${minutes} minutes, target ${deg(d.target)} → ${deg(boostTarget)}`,
+    ],
+    warnings,
+  };
+}
+
+export const proposeHeatingBoost = defineTool({
+  name: "propose_heating_boost",
+  description:
+    "Propose a timed boost for ONE radiator. This does NOT change anything: it shows the user an " +
+    "approval card, and nothing happens unless they press Approve. A boost heats the radiator " +
+    `(to at least ${BOOST_TARGET_FLOOR} °C) for a set time. Length: ${BOOST_MIN_MINUTES} to ${BOOST_MAX_MINUTES} minutes, ` +
+    "in steps of 5. Radiators only: the main thermostat cannot be boosted from here. Needs the exact device id " +
+    "from get_heating and a length the user asked for: if they did not say how long, ask them instead.",
+  schema: z.object({
+    device_id: z.string().describe("The device id exactly as returned by get_heating."),
+    minutes: z.number().describe(`Boost length in minutes: ${BOOST_MIN_MINUTES} to ${BOOST_MAX_MINUTES}, a multiple of 5.`),
+  }),
+  async run(input, ctx) {
+    const pending = ctx.pending;
+    if (!pending) throw new ToolRefusal("Changes are switched off, so nothing can be proposed.");
+
+    if (!checkDeviceId(input.device_id)) {
+      throw new ToolRefusal("That is not a valid device id. Use get_heating to find the exact id.");
+    }
+    const checked = checkBoostMinutes(input.minutes);
+    if (!checked.ok) throw new ToolRefusal(checked.message);
+
+    const data = await ctx.hub.get<HeatingReply>("/api/heating");
+    if (!data.connected) throw new ToolRefusal("Hive is not connected, so nothing can be changed.");
+    const device = (data.devices ?? []).find((d) => d.id === input.device_id);
+    if (!device) throw new ToolRefusal("There is no device with that id. Use get_heating to find the exact id.");
+    const name = untrusted(device.name, 60);
+    if (device.online === false) throw new ToolRefusal(`${name} is offline, so it can't be changed.`);
+    if (device.kind === "thermostat") {
+      throw new ToolRefusal(`${name} is the main thermostat. Only individual radiators can be boosted from here: use the Hive app for the thermostat.`);
+    }
+    if (device.mode === "BOOST") {
+      throw new ToolRefusal(`${name} is already boosting (${device.boost_mins ?? "?"} minutes left). Nothing to change.`);
+    }
+
+    const result = await pending.propose({
+      kind: "heating.boost",
+      params: { device_id: device.id, minutes: checked.minutes },
+      before: { target: device.target, mode: device.mode, name: device.name },
+      card: boostCard(device, checked.minutes),
+    });
+    if (!result.ok) throw new ToolRefusal(result.message);
+
+    return {
+      status: "waiting_for_approval",
+      already_waiting: result.duplicate || undefined,
+      summary: result.action.card.title,
+      note: "Nothing has changed. The user sees an approval card and must press Approve. Tell them it is waiting for their approval; do not say it has been done.",
+    };
+  },
+});
 
 export const proposeHeatingTarget = defineTool({
   name: "propose_heating_target",
