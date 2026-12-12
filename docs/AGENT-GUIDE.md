@@ -18,7 +18,7 @@ It is a **butler, not a robot**. It can look at everything. It can *propose* a s
 |---|---|---|
 | 1 | Read-only chat in the terminal | Done |
 | 2 | Streaming web chat page | Done |
-| 3 | Approval-gated writes | Heating **target**, **boost** and **mode** built. Target and boost trialled on the real house. Mode built, trial planned. Websites next. GitHub writes deferred. |
+| 3 | Approval-gated writes | Heating **target**, **boost** and **mode** built. Target and boost trialled on the real house. Mode built, real-house trial half done (paused). Websites next. GitHub writes deferred. |
 | 4 | Morning briefing add-on | Done, running in the owner's Winston |
 | 5 | Polish (menu link, start script, memory notes) | Not started |
 | 6 | Decide whether to promote it into the Go hub and installer | Not started |
@@ -185,7 +185,7 @@ A rule that came from experience: **write the evals before switching a write on*
 | Same trial | Asked for 30 °C, the model refused it, then proposed 25 °C unasked. | Prompt now forbids substitutes; a regression eval was added. |
 | **Boost** (10 minutes, an OFF radiator) | The first was cancelled by hand and told us nothing. The second ended by itself and the radiator returned to **OFF at its original target**. Winston's view of the end lagged about 3 minutes. | The card's "Hive decides what it goes back to, check afterwards" wording was right; it keeps its hedge because only the OFF case was tested. |
 | Same trial | The thermostat went into BOOST at the same time. The owner had pressed it themselves; the agent never wrote to it (the audit log proves this). | Closed: no side effect of a radiator boost. A reminder that the recorder flags other devices and the audit log rules the agent out. |
-| **Mode** | Built and evaluated; trial planned (OFF to SCHEDULE to MANUAL to OFF, a boost cancelled by a mode change, and the stale-state check). | Open questions: what target Hive uses after OFF to MANUAL, and what target a cancelled boost leaves. |
+| **Mode** (part 1, paused) | Three refusals held (thermostat, "turn it on" asks which mode, already in that mode). The **stale-state test passed**: the radiator was changed in the Hive app after the card was made, and Approve was refused with nothing sent. MANUAL to OFF, OFF to SCHEDULE and SCHEDULE to MANUAL all confirmed. | The target after a switch depends on where you came from (19.5 °C from OFF, 7 °C kept from SCHEDULE), so cards must never promise one. Still open: a boost from MANUAL, what a cancelled boost leaves, and why the thermostat went into BOOST when the radiator started heating (not written by the agent). |
 
 Details and tables are in [AGENTDESIGN.md](AGENTDESIGN.md), sections 15 to 17.
 
@@ -232,3 +232,4 @@ Update it in the same pull request whenever:
 | Date | Change |
 |---|---|
 | 2026-12-12 | Guide created. Covers milestones 1 to 4, target and boost (trialled) and mode (built, trial planned). |
+| 2026-12-12 | Mode trial part 1 recorded (section 8): stale-state check passed, three mode switches confirmed, thermostat-boost question left open. Milestone table updated. |
