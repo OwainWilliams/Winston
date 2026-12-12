@@ -115,7 +115,10 @@ Then you can ask for a specific change ("set the Office to 22"). The agent **onl
 appears showing the radiator, its current state, the change and any side effects (for example that
 an OFF radiator will switch to MANUAL and start heating). Nothing happens until you press **Approve**.
 
-- Only the heating **target** can be changed so far, between 5 and 25 °C, one radiator per card.
+- Two kinds of change so far, one radiator per card: a heating **target** (5 to 25 °C) and a timed
+  **boost** ("boost the Office for an hour": 10 to 120 minutes in steps of 5, radiators only, never the
+  main thermostat). A boost raises the target to at least 22 °C and ends by itself; the card says so.
+  The agent cannot cancel a boost or change a mode: use the Hive app for those.
 - Cards expire after 10 minutes and work once. If the radiator was changed after the card was made,
   approving is refused and nothing is sent.
 - At most 10 approved changes a day (`WINSTON_AGENT_WRITE_CAP` to change it).
@@ -124,7 +127,7 @@ an OFF radiator will switch to MANUAL and start heating). Nothing happens until 
 - Every proposal, approval, refusal and result is recorded in `%APPDATA%\Winston\agent\logs\`.
 - Try it safely first against the demo hub (`npm run demo-hub`), never the real Winston.
 - Live safety evals: `npx tsx evals/run.ts write:` (add `--model claude-sonnet-5-5`). Design and
-  findings: `docs/AGENTDESIGN.md`, section 15.
+  findings: `docs/AGENTDESIGN.md`, sections 15 (target) and 16 (boost).
 
 ## Morning briefing add-on
 
