@@ -4,6 +4,12 @@
 // `<winstonDir>/hub-token`, so the token is read from disk on every call and
 // once more after a 401 (the hub may have restarted). It is never logged or
 // shown to the model.
+//
+// Two things are built on one authenticated transport:
+//   - `createHubClient`: READ ONLY (GET). This is all the model's tools ever receive.
+//   - `createHeatingWriter` (heating-write.ts): the few approved writes, which only the
+//     approval path can reach.
+// `HubTransport` can make any call, so it is exported for the writers, never given to tools.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -23,10 +29,14 @@ export interface HubClient {
   get<T = unknown>(route: string): Promise<T>;
 }
 
-export function createHubClient(
+export interface HubTransport {
+  request<T = unknown>(method: "GET" | "POST", route: string, body?: unknown): Promise<T>;
+}
+
+export function createHubTransport(
   config: Pick<Config, "hubUrl" | "winstonDir">,
   fetchImpl: typeof fetch = fetch,
-): HubClient {
+): HubTransport {
   async function readToken(): Promise<string> {
     try {
       return (await readFile(path.join(config.winstonDir, "hub-token"), "utf8")).trim();
@@ -37,10 +47,14 @@ export function createHubClient(
     }
   }
 
-  async function call(route: string, token: string): Promise<Response> {
+  async function call(method: string, route: string, body: unknown, token: string): Promise<Response> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
     try {
       return await fetchImpl(config.hubUrl + route, {
-        headers: { Authorization: `Bearer ${token}` },
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(15_000),
       });
     } catch {
@@ -49,23 +63,36 @@ export function createHubClient(
   }
 
   return {
-    async get<T>(route: string): Promise<T> {
-      let res = await call(route, await readToken());
+    async request<T>(method: "GET" | "POST", route: string, body?: unknown): Promise<T> {
+      let res = await call(method, route, body, await readToken());
       if (res.status === 401) {
-        // The hub restarted and made a new token: read it again, once.
-        res = await call(route, await readToken());
+        // The hub restarted and made a new token: read it again, once. A 401 means the
+        // request was refused, not run, so repeating even a write is safe.
+        res = await call(method, route, body, await readToken());
       }
       if (!res.ok) {
         let detail = "";
         try {
-          const body = (await res.json()) as { error?: string };
-          detail = body.error ?? "";
+          const failure = (await res.json()) as { error?: string };
+          detail = failure.error ?? "";
         } catch {
           // not JSON: ignore
         }
         throw new HubError(`Winston hub answered ${res.status}${detail ? `: ${detail}` : ""}`, res.status);
       }
       return (await res.json()) as T;
+    },
+  };
+}
+
+export function createHubClient(
+  config: Pick<Config, "hubUrl" | "winstonDir">,
+  fetchImpl: typeof fetch = fetch,
+): HubClient {
+  const transport = createHubTransport(config, fetchImpl);
+  return {
+    get<T>(route: string): Promise<T> {
+      return transport.request<T>("GET", route);
     },
   };
 }

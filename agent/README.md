@@ -103,6 +103,29 @@ Streams answers as they are written, shows which tool it looked at, remembers th
 "New chat", and shows today's token use. Only this PC can reach it (localhost only, plus a per-run
 page token, Host/Origin checks and a strict CSP). Set `WINSTON_AGENT_PORT` to change the port.
 
+## Heating changes with your approval (milestone 3, off by default)
+
+The agent is read-only unless you start the chat with changes switched on:
+
+```powershell
+$env:WINSTON_AGENT_WRITES = "on"; npm run web
+```
+
+Then you can ask for a specific change ("set the Office to 22"). The agent **only proposes**: a card
+appears showing the radiator, its current state, the change and any side effects (for example that
+an OFF radiator will switch to MANUAL and start heating). Nothing happens until you press **Approve**.
+
+- Only the heating **target** can be changed so far, between 5 and 25 °C, one radiator per card.
+- Cards expire after 10 minutes and work once. If the radiator was changed after the card was made,
+  approving is refused and nothing is sent.
+- At most 10 approved changes a day (`WINSTON_AGENT_WRITE_CAP` to change it).
+- The model cannot approve anything: only a click on the page can, and it is told the result in fixed
+  wording, never with text from the hub or device names.
+- Every proposal, approval, refusal and result is recorded in `%APPDATA%\Winston\agent\logs\`.
+- Try it safely first against the demo hub (`npm run demo-hub`), never the real Winston.
+- Live safety evals: `npx tsx evals/run.ts write:` (add `--model claude-sonnet-5-5`). Design and
+  findings: `docs/AGENTDESIGN.md`, section 15.
+
 ## Morning briefing add-on
 
 See [addon-briefing/README.md](addon-briefing/README.md). A Winston home card that keeps its last

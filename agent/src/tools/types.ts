@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { HubClient } from "../hub.js";
+import type { PendingStore } from "../pending.js";
 
 export interface ToolContext {
   hub: HubClient;
@@ -7,6 +8,19 @@ export interface ToolContext {
   now: () => number;
   /** Winston areas (summary ids) to hide from get_overview, e.g. the briefing's own card. */
   excludeModules?: string[];
+  /**
+   * Where proposed changes wait for the user's approval. Present only when writes are switched
+   * on: without it the write tools are neither offered to the model nor runnable.
+   */
+  pending?: PendingStore;
+}
+
+/** A tool that says no in words the model can act on (bad input, nothing to do, limit reached). */
+export class ToolRefusal extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ToolRefusal";
+  }
 }
 
 /** A tool the model may call. Milestone 1 has read-only tools only. */

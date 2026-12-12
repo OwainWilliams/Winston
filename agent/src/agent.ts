@@ -6,8 +6,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { Budget, totalTokens } from "./budget.js";
 import type { Config } from "./config.js";
 import { nullLogger, type Logger } from "./log.js";
-import { SYSTEM_PROMPT } from "./prompt.js";
-import { runTool, toolDefinitions } from "./tools/index.js";
+import { systemPromptFor } from "./prompt.js";
+import { definitionsFor, runTool } from "./tools/index.js";
 import type { ToolContext } from "./tools/types.js";
 
 type Message = Anthropic.Beta.BetaMessageParam;
@@ -151,8 +151,8 @@ export async function ask(conv: Conversation, question: string, deps: AgentDeps)
         {
           model: config.model,
           max_tokens: config.maxOutputTokens,
-          system: SYSTEM_PROMPT,
-          tools: toolDefinitions,
+          system: systemPromptFor(Boolean(tools.pending)),
+          tools: definitionsFor(tools),
           messages: conv.messages,
           output_config: { effort: config.effort },
           cache_control: { type: "ephemeral" },

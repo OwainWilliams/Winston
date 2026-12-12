@@ -235,6 +235,12 @@ describe("chat", () => {
   it("reports the daily token state", async () => {
     await start(fakeModel([]).model);
     const res = await raw("GET", "/api/state", api());
-    expect(JSON.parse(res.body)).toEqual({ model: "test-model", usedToday: 0, cap: 100_000 });
+    expect(JSON.parse(res.body)).toEqual({
+      model: "test-model",
+      usedToday: 0,
+      cap: 100_000,
+      writes: { enabled: false, usedToday: 0, cap: 0 }, // changes are off unless switched on
+      pending: [],
+    });
   });
 });

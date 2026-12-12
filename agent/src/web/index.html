@@ -53,6 +53,20 @@
   .intro h2 { color: var(--text); font-weight: 500; }
   .starters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
   .notice { color: var(--warn); font-size: 13px; text-align: center; }
+  .card {
+    align-self: flex-start; width: min(92%, 520px); border: 1px solid var(--warn); border-radius: 12px;
+    background: var(--panel); padding: 12px 14px;
+  }
+  .card .label { color: var(--warn); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  .card h3 { margin: 2px 0 8px; font-size: 16px; }
+  .card .row { color: var(--text); font-size: 14px; margin: 2px 0; }
+  .card .warn { color: var(--warn); font-size: 13px; margin: 8px 0 0; padding: 6px 8px; border-left: 3px solid var(--warn); background: var(--panel2); }
+  .card .actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+  .card .expiry { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .card .result { margin-top: 10px; font-size: 14px; }
+  .card.done { border-color: var(--accent); }
+  .card.refused, .card.failed, .card.unconfirmed { border-color: var(--bad); }
+  .card.rejected, .card.expired { border-color: var(--line); opacity: .85; }
   footer { border-top: 1px solid var(--line); background: var(--panel); padding: 12px 20px; }
   form { max-width: 780px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
   textarea {
@@ -73,7 +87,7 @@
 <main id="scroller"><div id="thread" aria-live="polite">
   <div class="intro" id="intro">
     <h2>What would you like to know?</h2>
-    <div>I can look at your heating, websites and GitHub. I can't change anything yet.</div>
+    <div>I can look at your heating, websites and GitHub. Any change I suggest waits for your approval.</div>
     <div class="starters">
       <button type="button" data-q="Is anything wrong right now?">Is anything wrong?</button>
       <button type="button" data-q="What is waiting for my review on GitHub?">What needs my review?</button>
@@ -87,7 +101,7 @@
     <textarea id="box" rows="1" placeholder="Ask Winston…" maxlength="2000" autofocus></textarea>
     <button class="primary" id="send" type="submit">Send</button>
   </form>
-  <div class="hint">Enter to send · Shift+Enter for a new line · Read-only · This PC only</div>
+  <div class="hint">Enter to send · Shift+Enter for a new line · Nothing changes without your approval · This PC only</div>
 </footer>
 <script>
 (() => {
@@ -154,8 +168,72 @@
     busy = value; box.disabled = value; sendBtn.disabled = value; $('new').disabled = value;
     if (!value) box.focus();
   }
+  let writes = { enabled: false, usedToday: 0, cap: 0 };
+  let tokens = { used: 0, cap: 0 };
   function setMeta(used, cap) {
-    meta.textContent = `${model} · ${k(used)} of ${k(cap)} tokens today`;
+    if (used !== undefined) tokens = { used, cap };
+    meta.textContent = `${model} · ${k(tokens.used)} of ${k(tokens.cap)} tokens today` +
+      (writes.enabled ? ` · changes ${writes.usedToday} of ${writes.cap}` : ' · read-only');
+  }
+
+  // ---- Approval cards. Built only from data the server sends; every string goes in as text. ----
+  const API_HEADERS = { 'Content-Type': 'application/json', 'X-Agent-Token': token };
+  const shown = new Set();
+
+  function row(parent, className, text) {
+    const el = document.createElement('div'); el.className = className; el.textContent = text; parent.append(el);
+  }
+  function addCard(p) {
+    if (shown.has(p.id)) return;
+    shown.add(p.id);
+    $('intro')?.remove();
+    const el = document.createElement('div'); el.className = 'card';
+    row(el, 'label', 'Needs your approval');
+    const h = document.createElement('h3'); h.textContent = p.card.title; el.append(h);
+    for (const line of p.card.lines) row(el, 'row', line);
+    for (const w of p.card.warnings) row(el, 'warn', w);
+    const actions = document.createElement('div'); actions.className = 'actions';
+    const yes = document.createElement('button'); yes.type = 'button'; yes.className = 'primary'; yes.textContent = 'Approve';
+    const no = document.createElement('button'); no.type = 'button'; no.textContent = 'Reject';
+    const expiry = document.createElement('span'); expiry.className = 'expiry';
+    actions.append(yes, no, expiry); el.append(actions);
+    const result = document.createElement('div'); result.className = 'result'; el.append(result);
+    thread.append(el); toBottom();
+
+    let finished = false;
+    const finish = (cls, text) => {
+      finished = true; clearInterval(timer);
+      yes.disabled = no.disabled = true; actions.remove();
+      el.classList.add(cls); result.textContent = text; toBottom();
+    };
+    const tick = () => {
+      const left = Math.round((p.expiresAt - Date.now()) / 1000);
+      if (left <= 0) { if (!finished) finish('expired', 'Expired. Ask again if you still want it.'); return; }
+      expiry.textContent = `expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    };
+    const timer = setInterval(tick, 1000); tick();
+
+    const send = async (route) => {
+      yes.disabled = no.disabled = true;
+      try {
+        const res = await fetch(route, { method: 'POST', headers: API_HEADERS, body: JSON.stringify({ id: p.id }) });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || `The request failed (${res.status}).`);
+        if (j.writes) { writes = j.writes; setMeta(); }
+        return j;
+      } catch (err) {
+        if (!finished) { yes.disabled = no.disabled = false; result.textContent = err.message; }
+        return null;
+      }
+    };
+    yes.addEventListener('click', async () => {
+      const j = await send('/api/approve');
+      if (j) finish(j.outcome.status, j.outcome.message);
+    });
+    no.addEventListener('click', async () => {
+      const j = await send('/api/reject');
+      if (j) finish('rejected', j.message);
+    });
   }
 
   function handle(bot, state, ev) {
@@ -173,6 +251,7 @@
       render(bot.body, ev.text || '(No answer.)');
       if (ev.status !== 'done') bot.el.classList.add(ev.status === 'error' ? 'failed' : 'stopped');
       setMeta(ev.usedToday, ev.cap);
+      for (const p of ev.pending || []) addCard(p);
       if (ev.longConversation) {
         const n = document.createElement('div'); n.className = 'notice';
         n.textContent = 'This chat is getting long and costs more each turn. Start a new chat to keep costs down.';
@@ -247,7 +326,10 @@
 
   fetch('/api/state', { headers: { 'X-Agent-Token': token } })
     .then((r) => r.json())
-    .then((s) => { model = s.model; setMeta(s.usedToday, s.cap); })
+    .then((s) => {
+      model = s.model; writes = s.writes || writes; setMeta(s.usedToday, s.cap);
+      for (const p of s.pending || []) addCard(p); // cards still waiting after a reload
+    })
     .catch(() => { meta.textContent = 'offline'; });
 })();
 </script>
