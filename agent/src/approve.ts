@@ -16,6 +16,7 @@ import type { HubClient } from "./hub.js";
 import { HubError } from "./hub.js";
 import { nullLogger, type Logger } from "./log.js";
 import type { PendingStore } from "./pending.js";
+import { untrusted } from "./tools/util.js";
 
 export type ApprovalOutcome =
   /** The change was made and Winston now shows it. */
@@ -93,7 +94,7 @@ export async function approveAction(id: string, deps: ApproveDeps): Promise<Appr
   }
 
   const before = action.before as Before;
-  const name = String(before.name ?? "The radiator");
+  const name = untrusted(before.name, 60) || "The radiator"; // a device name is outside text: flatten and cut it
   if (!device || device.online === false) {
     await pending.reject(id);
     await log.log("write_refused", { id, kind: action.kind, reason: "device_gone" });

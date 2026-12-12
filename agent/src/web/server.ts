@@ -12,17 +12,22 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
 import { ask, Conversation, type ModelClient } from "../agent.js";
+import { approveAction, rejectAction, type ApprovalOutcome } from "../approve.js";
 import type { Budget } from "../budget.js";
 import type { Config } from "../config.js";
+import type { HeatingWriter } from "../heating-write.js";
 import { nullLogger, type Logger } from "../log.js";
 import type { ToolContext } from "../tools/types.js";
 
 export interface WebOptions {
   config: Config;
   model: ModelClient;
+  /** Give it a `pending` store (and a `writer`) to switch on approval-gated changes. */
   tools: ToolContext;
   budget: Budget;
   log?: Logger;
+  /** The only way a change reaches the hub. Used only by the approve endpoint. */
+  writer?: HeatingWriter;
   /** The secret the page must send. Made fresh if not given. */
   token?: string;
 }
@@ -104,24 +109,80 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown): void
 }
 
 const validId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9-]{8,64}$/.test(id);
+/** Pending action ids are UUIDs made by the pending store. */
+const validPendingId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/.test(id);
+
+/**
+ * What the model is told after the user decides. Fixed wording only: nothing from the hub or
+ * the device (names and so on) is passed back to the model.
+ */
+function noteFor(outcome: ApprovalOutcome | "rejected"): string {
+  if (outcome === "rejected") return "The user rejected your proposed change. Nothing was changed.";
+  switch (outcome.status) {
+    case "done":
+      return "The user approved your proposed change and it was made and confirmed.";
+    case "unconfirmed":
+      return "The user approved your proposed change and it was sent, but it was not yet confirmed. Suggest checking the heating shortly.";
+    case "refused":
+      return "The user approved your proposed change but it was NOT made (the device had changed, or could not be checked). Nothing was changed.";
+    case "failed":
+      return "The user approved your proposed change but it failed. Nothing is confirmed as changed.";
+  }
+}
 
 export function createWebServer(options: WebOptions): http.Server & { token: string } {
   const { config, model, tools, budget } = options;
   const log = options.log ?? nullLogger;
   const token = options.token ?? randomBytes(24).toString("hex");
+  const pending = tools.pending;
+  const writer = options.writer;
+  // Changes are on only if there is both somewhere to hold proposals and a way to make them.
+  const writesOn = Boolean(pending && writer);
 
-  const conversations = new Map<string, { conv: Conversation; busy: boolean }>();
-  function conversation(id: string) {
+  interface Entry {
+    conv: Conversation;
+    busy: boolean;
+    /** Ids of changes proposed in this conversation. */
+    proposed: Set<string>;
+    /** Fixed-wording updates to give the model on the next question. */
+    notes: string[];
+  }
+  const conversations = new Map<string, Entry>();
+  function conversation(id: string): Entry {
     let entry = conversations.get(id);
     if (!entry) {
       if (conversations.size >= MAX_CONVERSATIONS) {
         const oldest = [...conversations.entries()].find(([, e]) => !e.busy);
         if (oldest) conversations.delete(oldest[0]);
       }
-      entry = { conv: new Conversation(), busy: false };
+      entry = { conv: new Conversation(), busy: false, proposed: new Set(), notes: [] };
       conversations.set(id, entry);
     }
     return entry;
+  }
+  const ownerOf = (pendingId: string): Entry | undefined =>
+    [...conversations.values()].find((e) => e.proposed.has(pendingId));
+
+  async function writesState() {
+    return { enabled: writesOn, usedToday: pending ? await pending.writesToday() : 0, cap: pending?.cap ?? 0 };
+  }
+
+  async function approve(req: http.IncomingMessage): Promise<{ outcome: ApprovalOutcome; writes: Awaited<ReturnType<typeof writesState>> }> {
+    if (!writesOn || !pending || !writer) throw new HttpError(404, "Changes are switched off.");
+    const body = await readJson(req);
+    if (!validPendingId(body.id)) throw new HttpError(400, "Missing change id.");
+    const outcome = await approveAction(body.id, { pending, hub: tools.hub, writer, log });
+    ownerOf(body.id)?.notes.push(noteFor(outcome));
+    return { outcome, writes: await writesState() };
+  }
+
+  async function reject(req: http.IncomingMessage): Promise<{ ok: boolean; message: string }> {
+    if (!writesOn || !pending) throw new HttpError(404, "Changes are switched off.");
+    const body = await readJson(req);
+    if (!validPendingId(body.id)) throw new HttpError(400, "Missing change id.");
+    const result = await rejectAction(body.id, pending);
+    if (result.ok) ownerOf(body.id)?.notes.push(noteFor("rejected"));
+    return result;
   }
 
   async function chat(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -148,8 +209,15 @@ export function createWebServer(options: WebOptions): http.Server & { token: str
       if (!closed) res.write(`data: ${JSON.stringify(event)}\n\n`);
     };
 
+    // Tell the model, in fixed words, what happened to earlier proposals; then see what is new.
+    const asked = entry.notes.length
+      ? `[Updates from the app, not written by the user: ${entry.notes.join(" ")}]\n\n${message}`
+      : message;
+    entry.notes = [];
+    const waitingBefore = new Set((pending?.list() ?? []).map((p) => p.id));
+
     try {
-      const result = await ask(entry.conv, message, {
+      const result = await ask(entry.conv, asked, {
         model,
         config,
         tools,
@@ -161,6 +229,9 @@ export function createWebServer(options: WebOptions): http.Server & { token: str
           else if (e.type === "tool") send({ type: "tool", name: e.name, isError: e.isError });
         },
       });
+      // Cards for anything proposed during this answer. The page builds them from this data.
+      const proposed = (pending?.list() ?? []).filter((p) => !waitingBefore.has(p.id));
+      for (const p of proposed) entry.proposed.add(p.id);
       send({
         type: "done",
         status: result.status,
@@ -170,6 +241,7 @@ export function createWebServer(options: WebOptions): http.Server & { token: str
         usedToday: await budget.usedToday(),
         cap: budget.cap,
         longConversation: result.lastInputTokens > 40_000,
+        pending: proposed,
       });
     } catch (err) {
       await log.log("web_error", { error: err instanceof Error ? err.message : String(err) });
@@ -210,12 +282,25 @@ export function createWebServer(options: WebOptions): http.Server & { token: str
           return sendJson(res, 401, { error: "Missing or wrong page token. Reload the page." });
         }
         if (req.method === "GET" && path === "/api/state") {
-          return sendJson(res, 200, { model: config.model, usedToday: await budget.usedToday(), cap: budget.cap });
+          return sendJson(res, 200, {
+            model: config.model,
+            usedToday: await budget.usedToday(),
+            cap: budget.cap,
+            writes: await writesState(),
+            pending: pending?.list() ?? [],
+          });
         }
         if (req.method === "POST" && path === "/api/chat") return await chat(req, res);
+        if (req.method === "POST" && path === "/api/approve") return sendJson(res, 200, await approve(req));
+        if (req.method === "POST" && path === "/api/reject") return sendJson(res, 200, await reject(req));
         if (req.method === "POST" && path === "/api/new") {
           const body = await readJson(req);
-          if (validId(body.conversationId)) conversations.delete(body.conversationId);
+          if (validId(body.conversationId)) {
+            // Starting again withdraws anything still waiting that this conversation proposed.
+            const entry = conversations.get(body.conversationId);
+            if (pending && entry) for (const id of entry.proposed) await pending.reject(id);
+            conversations.delete(body.conversationId);
+          }
           return sendJson(res, 200, { ok: true });
         }
       }
