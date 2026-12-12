@@ -1,9 +1,14 @@
 # Winston agent
 
-A local, **read-only** chat agent for Winston. Ask it about your heating, websites and
-GitHub in plain English. Design and plans: [docs/AGENTDESIGN.md](../docs/AGENTDESIGN.md).
+A local chat agent for Winston. Ask it about your heating, websites and GitHub in plain
+English. It is read-only unless you switch changes on, and even then it can only *propose*:
+nothing happens until you press Approve.
 
-Status: **milestone 1** (terminal chat, read-only tools). It cannot change anything yet.
+- **New here? Start with the guide:** [docs/AGENT-GUIDE.md](../docs/AGENT-GUIDE.md) (how it works and why).
+- Full design and findings: [docs/AGENTDESIGN.md](../docs/AGENTDESIGN.md).
+
+Status: terminal and web chat, a morning briefing, and approval-gated heating changes
+(target, boost and mode). See the guide for the current state of each milestone.
 
 ## What you need
 
