@@ -78,7 +78,7 @@ export function boostCard(d: Device, minutes: number): Card {
   }
   warnings.push(
     `The boost lasts ${minutes} minutes and ends by itself. Hive then decides what ${name} goes back to ` +
-      "(normally its earlier mode and target), so check it afterwards. Winston's assistant cannot cancel a boost: use the Hive app.",
+      `(normally its earlier mode and target), so check it afterwards. To cancel it early, ask to switch ${name} to another mode (or use the Hive app).`,
   );
   return {
     title: `Boost ${name} for ${minutes} minutes`,

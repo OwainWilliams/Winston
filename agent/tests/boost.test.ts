@@ -156,11 +156,11 @@ describe("proposing a boost", () => {
     expect(boostCard(device({ target: 7, mode: "OFF" }) as never, 30).lines[2]).toBe("Change: boost for 30 minutes, target 7 °C → 22 °C");
   });
 
-  it("always tells the user the boost ends by itself, that Hive decides what follows, and that it cannot be cancelled here", () => {
+  it("always tells the user the boost ends by itself, that Hive decides what follows, and how to cancel it early", () => {
     const w = boostCard(device() as never, 30).warnings.join(" ");
     expect(w).toMatch(/ends by itself/);
     expect(w).toMatch(/Hive then decides/);
-    expect(w).toMatch(/cannot cancel a boost/);
+    expect(w).toMatch(/To cancel it early, ask to switch Office to another mode \(or use the Hive app\)/);
   });
 
   it("warns for an OFF radiator and for one on a schedule", () => {
