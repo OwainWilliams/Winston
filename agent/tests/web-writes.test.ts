@@ -48,14 +48,20 @@ let server: ReturnType<typeof createWebServer>;
 let port: number;
 let TOKEN: string;
 let writes: { id: string; target: number }[];
+let boosts: { id: string; minutes: number }[];
 
 async function start(model: ModelClient, opts: { writesOn?: boolean; hub?: Record<string, unknown>; cap?: number } = {}) {
   const writesOn = opts.writesOn ?? true;
   writes = [];
+  boosts = [];
   const writer: HeatingWriter = {
     async setTarget(id, target) {
       writes.push({ id, target });
       return { requested: target, after: { id, name: "Office", target, mode: "MANUAL" }, confirmed: true };
+    },
+    async boost(id, minutes) {
+      boosts.push({ id, minutes });
+      return { minutes, after: { id, name: "Office", target: 22, mode: "BOOST", boost_mins: minutes }, confirmed: true };
     },
   };
   // A passed-in hub table is used as is (not copied), so a test can change the world later.

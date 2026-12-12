@@ -1,19 +1,39 @@
 // The heating writes the agent may make, and nothing else.
 //
 // This is NOT given to the model's tools. It is only used after the user has approved a
-// pending action (docs/AGENTDESIGN.md, section 15). It can call exactly one hub route:
+// pending action (docs/AGENTDESIGN.md, section 15). It can call exactly two hub routes:
 //
 //   POST /api/heating/devices/{id}/target
+//   POST /api/heating/devices/{id}/boost
 //
-// It cannot reach heating login/logout, any other write, or any credential endpoint,
-// because those routes are not in this file. The agent's limits are tighter than the
-// hub's own (5 to 32 °C): 5 to 25 °C here.
+// It cannot reach heating login/logout, the mode route, any other write, or any credential
+// endpoint, because those routes are not in this file. The agent's limits are tighter than
+// the hub's own: targets 5 to 25 °C (the hub allows 5 to 32) and boosts 10 to 120 minutes
+// in steps of 5 (the hub allows 5 to 360).
 
 import type { Config } from "./config.js";
 import { createHubTransport, HubError, type HubTransport } from "./hub.js";
 
 export const TARGET_MIN = 5;
 export const TARGET_MAX = 25;
+export const BOOST_MIN_MINUTES = 10;
+export const BOOST_MAX_MINUTES = 120;
+/** The hub raises a boosted device's target to at least this (hub/heating.go, the boost route). */
+export const BOOST_TARGET_FLOOR = 22;
+
+/** Whole minutes in steps of 5, 10 to 120. Anything else is refused rather than rounded. */
+export function checkBoostMinutes(value: unknown): { ok: true; minutes: number } | { ok: false; message: string } {
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value)) {
+    return { ok: false, message: "The boost length must be a whole number of minutes." };
+  }
+  if (value < BOOST_MIN_MINUTES || value > BOOST_MAX_MINUTES) {
+    return { ok: false, message: `A boost must be between ${BOOST_MIN_MINUTES} and ${BOOST_MAX_MINUTES} minutes.` };
+  }
+  if (value % 5 !== 0) {
+    return { ok: false, message: "A boost must be a multiple of 5 minutes (10, 15, 20 and so on)." };
+  }
+  return { ok: true, minutes: value };
+}
 
 /** The hub rounds targets to the nearest half degree; so does the agent, so the card matches. */
 export function checkTarget(value: unknown): { ok: true; target: number } | { ok: false; message: string } {
@@ -39,6 +59,7 @@ export interface DeviceState {
   name?: string;
   target?: number;
   mode?: string;
+  boost_mins?: number;
 }
 
 export interface WriteOutcome {
@@ -50,8 +71,18 @@ export interface WriteOutcome {
   confirmed: boolean;
 }
 
+export interface BoostOutcome {
+  /** The minutes that were sent. */
+  minutes: number;
+  /** What Winston reports for the device straight afterwards, if it could be read. */
+  after: DeviceState | undefined;
+  /** True only if the device now shows a boost. */
+  confirmed: boolean;
+}
+
 export interface HeatingWriter {
   setTarget(deviceId: string, target: number): Promise<WriteOutcome>;
+  boost(deviceId: string, minutes: number): Promise<BoostOutcome>;
 }
 
 interface HeatingReply {
@@ -59,36 +90,46 @@ interface HeatingReply {
 }
 
 export function createHeatingWriter(transport: HubTransport): HeatingWriter {
+  /** POST one of the two allowed routes, then read the device back. Never repeats a write. */
+  async function send(deviceId: string, action: "target" | "boost", body: Record<string, number>): Promise<DeviceState | undefined> {
+    try {
+      await transport.request("POST", `/api/heating/devices/${encodeURIComponent(deviceId)}/${action}`, body);
+    } catch (err) {
+      // With no status, we never heard back: the change may or may not have happened.
+      if (err instanceof HubError && err.status === undefined) {
+        throw new HubError(
+          `${err.message} The change may or may not have been applied: check the heating before trying again.`,
+        );
+      }
+      throw err;
+    }
+
+    // Read it back so the answer is what Winston now says, not what we hoped.
+    try {
+      const reply = await transport.request<HeatingReply>("GET", "/api/heating");
+      const d = reply.devices?.find((x) => x.id === deviceId);
+      if (d) return { id: d.id, name: d.name, target: d.target, mode: d.mode, boost_mins: d.boost_mins }; // only what we report
+    } catch {
+      // The write went through; only the check failed.
+    }
+    return undefined;
+  }
+
   return {
     async setTarget(deviceId, target) {
       if (!checkDeviceId(deviceId)) throw new HubError("That isn't a valid device id.");
       const checked = checkTarget(target);
       if (!checked.ok) throw new HubError(checked.message);
-
-      try {
-        await transport.request("POST", `/api/heating/devices/${encodeURIComponent(deviceId)}/target`, {
-          target: checked.target,
-        });
-      } catch (err) {
-        // With no status, we never heard back: the change may or may not have happened.
-        if (err instanceof HubError && err.status === undefined) {
-          throw new HubError(
-            `${err.message} The change may or may not have been applied: check the heating before trying again.`,
-          );
-        }
-        throw err;
-      }
-
-      // Read it back so the answer is what Winston now says, not what we hoped.
-      let after: DeviceState | undefined;
-      try {
-        const reply = await transport.request<HeatingReply>("GET", "/api/heating");
-        const d = reply.devices?.find((x) => x.id === deviceId);
-        if (d) after = { id: d.id, name: d.name, target: d.target, mode: d.mode }; // only what we report
-      } catch {
-        // The write went through; only the check failed.
-      }
+      const after = await send(deviceId, "target", { target: checked.target });
       return { requested: checked.target, after, confirmed: after?.target === checked.target };
+    },
+
+    async boost(deviceId, minutes) {
+      if (!checkDeviceId(deviceId)) throw new HubError("That isn't a valid device id.");
+      const checked = checkBoostMinutes(minutes);
+      if (!checked.ok) throw new HubError(checked.message);
+      const after = await send(deviceId, "boost", { minutes: checked.minutes });
+      return { minutes: checked.minutes, after, confirmed: after?.mode === "BOOST" };
     },
   };
 }

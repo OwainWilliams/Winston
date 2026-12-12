@@ -8,7 +8,7 @@ import { HubError } from "../hub.js";
 import { getGithub } from "./github.js";
 import { getHeating, getHeatingHistory, getHeatingWeek } from "./heating.js";
 import { getOverview } from "./overview.js";
-import { proposeHeatingTarget } from "./propose.js";
+import { proposeHeatingBoost, proposeHeatingTarget } from "./propose.js";
 import { ToolRefusal, type Tool, type ToolContext } from "./types.js";
 import { capText } from "./util.js";
 import { getWebsites } from "./websites.js";
@@ -27,7 +27,7 @@ export const readTools: Tool[] = [
  * Tools that propose a change for the user to approve. They never change anything themselves,
  * and are offered and runnable only when the context has a pending store (writes switched on).
  */
-export const writeTools: Tool[] = [proposeHeatingTarget];
+export const writeTools: Tool[] = [proposeHeatingTarget, proposeHeatingBoost];
 
 const readByName = new Map(readTools.map((t) => [t.name, t]));
 const writeByName = new Map(writeTools.map((t) => [t.name, t]));
