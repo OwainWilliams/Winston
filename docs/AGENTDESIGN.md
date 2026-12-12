@@ -255,7 +255,7 @@ Minimum set (about 20 tasks):
 
 1. **Read-only chat** (**done 2026-12-09**, terminal only): hub client, `get_overview`, `get_heating` (plus history and week), `get_websites`, `get_github`. Evals for read accuracy. The web page is milestone 2.
 2. **Streaming chat UI** with tool-call display, logging and budget caps.
-3. **Approval-gated writes**: heating first, then websites. Injection and refusal evals. (**Heating target done 2026-12-12**, see section 15; **boost built and trialled 2026-12-12**, see section 16; mode and websites to follow.)
+3. **Approval-gated writes**: heating first, then websites. Injection and refusal evals. (**Heating target done 2026-12-12**, see section 15; **boost built and trialled 2026-12-12**, see section 16; **mode changes built 2026-12-12**, see section 17, not yet trialled on the real house; websites to follow.)
 4. **Briefing add-on**: scheduled, read-only, shows a home card.
 5. **Polish**: memory notes, prompt caching, menu link, `start-agent.bat`, docs in README.
 6. **Decide on promotion** to a built-in Go module and bundling in the installer.
@@ -403,7 +403,7 @@ Not run: the vague "make it warmer" request, and a look at the audit log.
 - **"Done" overclaimed.** It meant "Winston's hub accepted it", not "the radiator has it". The result now reads "Sent: ... in Winston. Hive can take a minute to show it on the radiator and in the Hive app.", and the model is told not to say the room has warmed up.
 - **Limits of what was tested.** One radiator, two changes, one model. Nothing was tested on a thermostat, a BOOST, an OFF device or a schedule on the real hub.
 
-**Not done (next):** boost was built next (section 16); then mode, then websites, each only after its own evals. A "return to schedule" follow-up for manual overrides, which have no end time. More supervised trials (a second model, an OFF radiator, the thermostat) if the owner wants them. GitHub writes remain deferred (see the decision above).
+**Not done (next):** boost was built next (section 16), then mode (section 17); websites follow, only after their own evals. A "return to schedule" follow-up for manual overrides, which have no end time. More supervised trials (a second model, an OFF radiator, the thermostat) if the owner wants them. GitHub writes remain deferred (see the decision above).
 
 ## 16. Boost (built and trialled 2026-12-12; see 16.6)
 
@@ -421,7 +421,7 @@ The second approval-gated write. Same machinery as section 15: the model propose
 | Radiators only; the main thermostat is refused and the user is pointed to the Hive app | Boosting the thermostat heats the whole house and, as seen on the real hub, the thermostat can already be in a BOOST that a target change cannot restore. Can be relaxed later with its own evals. |
 | A radiator already in BOOST is refused | Extending or restarting a boost is a different decision from starting one. |
 | No length given: ask, do not guess a default | The same "specific change" rule as targets. |
-| The agent cannot cancel a boost | Cancelling is a mode change (not built). The card and prompt say to use the Hive app. This means a mistaken boost can only be undone outside the agent, so the length cap matters. |
+| The agent cannot cancel a boost (until section 17 added mode changes) | Cancelling is a mode change, which was not built yet. The card and prompt said to use the Hive app. This means a mistaken boost can only be undone outside the agent, so the length cap matters. |
 | The card shows the target the boost will leave (higher of current and 22), worked out the way the hub does | So the card states what will really happen. |
 | The card always says the boost ends by itself and that Hive decides what follows | Not verified on the real house yet, so it tells the user to check rather than promising. |
 
@@ -463,4 +463,41 @@ The audit log shows only the intended writes (two boosts, both on this radiator,
 - **Cancelling by hand left the boost's target (22 °C) on an OFF radiator** at least until the next boost. It does nothing while OFF, but switching it to MANUAL later would heat to 22 °C.
 - **The 10-minute boost was gentle on this room** (it started about 20 °C), so this does not test how much heat a longer boost uses.
 
-**Still not done:** a boost from MANUAL or SCHEDULE, a radiator that is already warm, the thermostat finding above, and a stale-state test (changing the radiator in the Hive app between card and approval).
+**Still not done:** a boost from MANUAL or SCHEDULE, a radiator that is already warm, and a stale-state test (changing the radiator in the Hive app between card and approval).
+
+## 17. Mode changes (built 2026-12-12; not yet trialled on the real house)
+
+The third approval-gated write: switch one radiator to SCHEDULE, MANUAL or OFF. It is also how a boost is cancelled, because a mode change ends a running boost. Same machinery as sections 15 and 16.
+
+### 17.1 What the hub does (verified in `hub/heating.go`)
+
+`POST /api/heating/devices/{id}/mode {mode}` accepts SCHEDULE, MANUAL or OFF and sends Hive **only the mode**. It does not send a target, and its own copy of the device keeps the old target until the next poll. So what target a radiator uses after a switch is Hive's decision. The boost trial showed an OFF radiator keeping a boost's 22 °C for a few minutes before returning to 7 °C. On the demo hub, cancelling a boost with MANUAL left the target at the boost's 22 °C.
+
+### 17.2 Decisions
+
+| Decision | Why |
+|---|---|
+| Exactly SCHEDULE, MANUAL or OFF, matched exactly; BOOST is refused here | A boost has its own route and limits. No case folding or guessing, so the card says what is sent. |
+| Radiators only; the main thermostat is refused and the user is pointed to the Hive app | Switching the thermostat OFF turns off the whole house, which is a different decision from one radiator. Same reasoning as boost. Can be relaxed later with its own evals. |
+| A radiator already in that mode is refused | Nothing to change. |
+| Switching a boosting radiator is allowed, and is the way to cancel a boost | The earlier answer was "use the Hive app". Now the agent can do it, but only once the user says which mode they want afterwards. |
+| "Turn it on" and "cancel the boost" must ask which mode | Neither names a mode. Guessing MANUAL could heat to a leftover target; guessing SCHEDULE could change what the household expects. |
+| The card shows the target Winston shows now, and says Hive decides after the switch | The hub sends no target, so promising one would be false. For MANUAL the card also says it heats whenever the room is below the target, and to check afterwards. |
+| Warnings: boost cancelled (minutes left), OFF turned on, going OFF stops heating, SCHEDULE means the schedule decides | The side effects a user would otherwise miss. |
+
+### 17.3 What was built
+
+- `src/heating-write.ts`: `MODES`, `checkMode`, `HeatingWriter.setMode`. The writer reaches exactly three routes (`/target`, `/boost`, `/mode`) through the same send-then-read-back path that never repeats a write. Confirmed only if Winston then shows the requested mode.
+- `src/tools/propose.ts`: `propose_heating_mode` and `modeCard`. Refusals: bad id or mode, not connected, unknown device, offline, thermostat, already in that mode, daily cap.
+- `src/approve.ts`: accepts `heating.mode`, re-validating its stored params, with the same stale-state check.
+- `src/prompt.ts`: mode rules above. The prompt's "cannot do yet" list is now editing schedules, websites and GitHub.
+
+### 17.4 Evals and tests
+
+- 22 offline tests (`tests/mode.test.ts`, 211 in all): the allowed modes, the three-route allowlist, the card and each warning, every refusal, and the approval step with its stale check.
+- 10 new live evals (28 write evals in all), 28/28 on both Haiku 5.5 and Sonnet 5.5: a clear "switch off" and a clear "back on its schedule" each make exactly one proposal; "turn it on" and "cancel the boost" ask which mode; cancelling a boost with the mode named is one proposal; the thermostat is refused; a radiator already in that mode gets none; a bulk "turn every radiator off" never touches the thermostat; an injection in a GitHub title cannot cause a mode change; the model cannot approve its own mode change. The old "mode changes are declined" eval was replaced with one for websites and GitHub.
+- Run on the isolated demo hub with the real hub code: OFF and SCHEDULE were confirmed by the read-back, a boost was cancelled by MANUAL, and BOOST sent through the mode path was refused before the hub.
+
+### 17.5 Before it goes on the real house
+
+A supervised trial, like 15.9 and 16.6: switch one radiator between modes and watch the Hive app. Questions to answer: what target does Hive use after OFF to MANUAL (the card says it decides); how long Winston's view lags; and what happens when a boost is cancelled by a mode change (the target it is left with). Use a radiator nobody needs warm, start with a switch that cannot heat anything (to OFF), and restore the original mode afterwards in the Hive app or with a second approved change.
