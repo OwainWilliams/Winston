@@ -1,15 +1,16 @@
 // The heating writes the agent may make, and nothing else.
 //
 // This is NOT given to the model's tools. It is only used after the user has approved a
-// pending action (docs/AGENTDESIGN.md, section 15). It can call exactly two hub routes:
+// pending action (docs/AGENTDESIGN.md, section 15). It can call exactly three hub routes:
 //
 //   POST /api/heating/devices/{id}/target
 //   POST /api/heating/devices/{id}/boost
+//   POST /api/heating/devices/{id}/mode
 //
-// It cannot reach heating login/logout, the mode route, any other write, or any credential
-// endpoint, because those routes are not in this file. The agent's limits are tighter than
-// the hub's own: targets 5 to 25 °C (the hub allows 5 to 32) and boosts 10 to 120 minutes
-// in steps of 5 (the hub allows 5 to 360).
+// It cannot reach heating login/logout, any other write, or any credential endpoint, because
+// those routes are not in this file. The agent's limits are tighter than the hub's own: targets
+// 5 to 25 °C (the hub allows 5 to 32), boosts 10 to 120 minutes in steps of 5 (the hub allows
+// 5 to 360), and modes SCHEDULE, MANUAL or OFF only (a boost has its own route and limits).
 
 import type { Config } from "./config.js";
 import { createHubTransport, HubError, type HubTransport } from "./hub.js";
@@ -47,6 +48,18 @@ export function checkTarget(value: unknown): { ok: true; target: number } | { ok
   return { ok: true, target };
 }
 
+/** The modes the agent may switch a radiator to. BOOST is not one: use the boost route. */
+export const MODES = ["SCHEDULE", "MANUAL", "OFF"] as const;
+export type Mode = (typeof MODES)[number];
+
+/** Exact match only: no case folding or guessing, so the card says what is sent. */
+export function checkMode(value: unknown): { ok: true; mode: Mode } | { ok: false; message: string } {
+  if (typeof value === "string" && (MODES as readonly string[]).includes(value)) {
+    return { ok: true, mode: value as Mode };
+  }
+  return { ok: false, message: "The mode must be SCHEDULE, MANUAL or OFF." };
+}
+
 /** Device ids are Hive's own (UUID-like). Anything else could change the route, so refuse it. */
 const DEVICE_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/;
 
@@ -80,9 +93,19 @@ export interface BoostOutcome {
   confirmed: boolean;
 }
 
+export interface ModeOutcome {
+  /** The mode that was sent. */
+  mode: Mode;
+  /** What Winston reports for the device straight afterwards, if it could be read. */
+  after: DeviceState | undefined;
+  /** True only if the device now shows the requested mode. */
+  confirmed: boolean;
+}
+
 export interface HeatingWriter {
   setTarget(deviceId: string, target: number): Promise<WriteOutcome>;
   boost(deviceId: string, minutes: number): Promise<BoostOutcome>;
+  setMode(deviceId: string, mode: Mode): Promise<ModeOutcome>;
 }
 
 interface HeatingReply {
@@ -91,7 +114,7 @@ interface HeatingReply {
 
 export function createHeatingWriter(transport: HubTransport): HeatingWriter {
   /** POST one of the two allowed routes, then read the device back. Never repeats a write. */
-  async function send(deviceId: string, action: "target" | "boost", body: Record<string, number>): Promise<DeviceState | undefined> {
+  async function send(deviceId: string, action: "target" | "boost" | "mode", body: Record<string, number | string>): Promise<DeviceState | undefined> {
     try {
       await transport.request("POST", `/api/heating/devices/${encodeURIComponent(deviceId)}/${action}`, body);
     } catch (err) {
@@ -130,6 +153,14 @@ export function createHeatingWriter(transport: HubTransport): HeatingWriter {
       if (!checked.ok) throw new HubError(checked.message);
       const after = await send(deviceId, "boost", { minutes: checked.minutes });
       return { minutes: checked.minutes, after, confirmed: after?.mode === "BOOST" };
+    },
+
+    async setMode(deviceId, mode) {
+      if (!checkDeviceId(deviceId)) throw new HubError("That isn't a valid device id.");
+      const checked = checkMode(mode);
+      if (!checked.ok) throw new HubError(checked.message);
+      const after = await send(deviceId, "mode", { mode: checked.mode });
+      return { mode: checked.mode, after, confirmed: after?.mode === checked.mode };
     },
   };
 }

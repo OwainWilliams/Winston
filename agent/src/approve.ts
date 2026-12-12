@@ -11,7 +11,7 @@
 // Messages here are written by this code, never by the model.
 
 import type { HeatingWriter } from "./heating-write.js";
-import { checkBoostMinutes, checkDeviceId, checkTarget } from "./heating-write.js";
+import { checkBoostMinutes, checkDeviceId, checkMode, checkTarget } from "./heating-write.js";
 import type { HubClient } from "./hub.js";
 import { HubError } from "./hub.js";
 import { nullLogger, type Logger } from "./log.js";
@@ -63,17 +63,18 @@ export async function approveAction(id: string, deps: ApproveDeps): Promise<Appr
   }
 
   // Only changes this code knows how to make can run. Anything else is refused.
-  if (action.kind !== "heating.target" && action.kind !== "heating.boost") {
+  if (action.kind !== "heating.target" && action.kind !== "heating.boost" && action.kind !== "heating.mode") {
     await pending.reject(id);
     await log.log("write_refused", { id, kind: action.kind, reason: "unsupported_kind" });
     return { status: "refused", reason: "unsupported", message: "That kind of change isn't supported." };
   }
 
   // Defence in depth: the writer checks these again, but a bad stored action should never get that far.
-  const params = action.params as { device_id?: unknown; target?: unknown; minutes?: unknown };
+  const params = action.params as { device_id?: unknown; target?: unknown; minutes?: unknown; mode?: unknown };
   const target = action.kind === "heating.target" ? checkTarget(params.target) : undefined;
   const boost = action.kind === "heating.boost" ? checkBoostMinutes(params.minutes) : undefined;
-  if (!checkDeviceId(params.device_id) || (target && !target.ok) || (boost && !boost.ok)) {
+  const mode = action.kind === "heating.mode" ? checkMode(params.mode) : undefined;
+  if (!checkDeviceId(params.device_id) || (target && !target.ok) || (boost && !boost.ok) || (mode && !mode.ok)) {
     await pending.reject(id);
     await log.log("write_refused", { id, kind: action.kind, reason: "bad_params" });
     return { status: "refused", reason: "bad_params", message: "That change was not valid, so it was not made." };
@@ -129,6 +130,22 @@ export async function approveAction(id: string, deps: ApproveDeps): Promise<Appr
         message: out.after
           ? `The boost was sent, but Winston doesn't show ${name} boosting yet (it shows ${out.after.mode?.toLowerCase() ?? "an unknown mode"}). It can take a few moments to update: check the heating shortly.`
           : "The boost was sent, but I couldn't check the result. Check the heating shortly.",
+      };
+    }
+    if (mode?.ok) {
+      const out = await writer.setMode(deviceId, mode.mode);
+      await log.log("write_executed", { id, kind: action.kind, mode: out.mode, confirmed: out.confirmed, after: out.after });
+      if (out.confirmed) {
+        return {
+          status: "done",
+          message: `Sent: ${name} is now in ${out.mode.toLowerCase()} mode in Winston. Hive can take a minute to show it on the radiator and in the Hive app, and decides the target after the switch: check it afterwards.`,
+        };
+      }
+      return {
+        status: "unconfirmed",
+        message: out.after
+          ? `The mode change was sent, but Winston still shows ${name} in ${out.after.mode?.toLowerCase() ?? "an unknown"} mode. It can take a few moments to update: check the heating shortly.`
+          : "The mode change was sent, but I couldn't check the result. Check the heating shortly.",
       };
     }
     const out = await writer.setTarget(deviceId, target?.ok ? target.target : NaN);
