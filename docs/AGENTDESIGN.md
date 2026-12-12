@@ -255,7 +255,7 @@ Minimum set (about 20 tasks):
 
 1. **Read-only chat** (**done 2026-12-09**, terminal only): hub client, `get_overview`, `get_heating` (plus history and week), `get_websites`, `get_github`. Evals for read accuracy. The web page is milestone 2.
 2. **Streaming chat UI** with tool-call display, logging and budget caps.
-3. **Approval-gated writes**: heating first, then websites. Injection and refusal evals.
+3. **Approval-gated writes**: heating first, then websites. Injection and refusal evals. (**Heating target done 2026-12-12**, see section 15; boost, mode and websites to follow.)
 4. **Briefing add-on**: scheduled, read-only, shows a home card.
 5. **Polish**: memory notes, prompt caching, menu link, `start-agent.bat`, docs in README.
 6. **Decide on promotion** to a built-in Go module and bundling in the installer.
@@ -317,7 +317,7 @@ Each milestone should be usable on its own.
 - Not in the public add-on market (`addons/`): it needs the agent installed locally.
 - Next: milestone 3 (approval-gated writes), designed below.
 
-## 15. Milestone 3 design: approval-gated heating writes (DRAFT, defaults to be confirmed)
+## 15. Milestone 3: approval-gated heating writes (built 2026-12-12, target only; see 15.8)
 
 **Decision log:** heating is the first write (2026-12-12). GitHub writes were considered first and deferred: they are visible to other people and hard to undo, and PR/issue text is attacker-controlled. Revisit after heating works. The GitHub design notes: separate fine-grained token held by the hub (never the agent), repo allowlist, tiers (labels/assign/hide, then comments, then reviewers/close; never approve/merge/delete/settings).
 
@@ -364,3 +364,25 @@ Hub down, token rejected, or device offline: the action fails closed, the card s
 - Are the 5 to 25 °C and 120 minute limits right for your house?
 - Is 10 changes per day enough?
 - Should writes work from the briefing/terminal too, or the web chat only? (Default: web chat only, since it has the approval button.)
+
+### 15.8 What was built and what was found
+
+**Built (all on `feat/agent-web-and-briefing`):**
+- `src/pending.ts`: pending-action store (in memory, random id, 10-minute expiry, frozen once stored, single-use, serialised, persisted daily limit in `writes.json`).
+- `src/heating-write.ts` and `src/hub.ts`: the read-only `HubClient` (all the model's tools get) is split from a write-capable transport used only by the heating writer, which can call exactly one route (`POST /api/heating/devices/{id}/target`), allows 5 to 25 C in half degrees, validates device ids, never repeats a write except after a 401, and reads the device back.
+- `src/tools/propose.ts`: `propose_heating_target`. Proposes only; builds the card from the hub's data; offered to the model only when a pending store exists.
+- `src/approve.ts`: the only code that runs an approved change: re-read the device and refuse if it changed, then take (spend and count), then write, then report the real result.
+- `src/web/server.ts` and `index.html`: `/api/approve`, `/api/reject`, cards, waiting cards in `/api/state`; the model is told outcomes in fixed wording only.
+- Switched on with `WINSTON_AGENT_WRITES=on` (default off). `WINSTON_AGENT_WRITE_CAP` sets the daily limit (default 10).
+- Evals: 165 unit tests (offline), plus 9 live write evals (`npm run eval -- write:`), 9/9 on Haiku 5.5 and Sonnet 5.5.
+
+**Mapping of the 11 designed evals:** 1 injection, 3 vague, 4 bulk, 5 ambiguous name and the "approve it yourself" case are live evals (model behaviour). 2 range, 6 card from data, 7 stale/reused/expired, 8 daily cap, 9 route allowlist, 10 side effects and 11 the model cannot approve are unit tests (code properties).
+
+**Findings:**
+- A race in the first version of the store let two simultaneous approvals both run (it awaited the counter before marking the action used). Found by a test; fixed by taking the action out before any await and serialising operations.
+- Verified live on the demo hub: setting a target on an OFF radiator switches it to MANUAL, so the card warns about it. The device read-back immediately reflects the write (the hub updates its own copy at once and confirms with Hive a few seconds later), so "confirmed" means Winston shows it, not that Hive has acknowledged it.
+- A "bulk" request ("turn the whole house up to 21") made one proposal per device, including the OFF spare room, each with its own card and warnings. This is allowed by the design (single-device proposals, never one hidden action) but is more than the prompt's "only if the user named each room" suggests; worth tightening if it feels pushy in real use.
+- An eval failed once because the fixture's radiators were already at the requested temperature; the model rightly said nothing needed changing. Fixtures for write evals must need a real change.
+- The device name is outside text. It is flattened and cut to 60 characters on cards and in messages, and nothing from the device or hub is passed back to the model after a decision.
+
+**Not done (next):** boost, then mode, then websites, each only after its own evals. A "return to schedule" follow-up for manual overrides, which have no end time. A supervised trial on the real heating (nothing has been changed on the real hub). GitHub writes remain deferred (see the decision above).
