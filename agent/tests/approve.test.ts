@@ -66,7 +66,7 @@ describe("a normal approval", () => {
     const s = setup();
     const id = await propose(s.pending);
     const out = await approveAction(id, s.deps);
-    expect(out).toEqual({ status: "done", message: "Done: Office is now set to 22 °C." });
+    expect(out).toEqual({ status: "done", message: "Sent: Office is now set to 22 °C in Winston. Hive can take a minute to show it on the radiator and in the Hive app." });
     expect(s.writes).toEqual([{ id: "dev-office", target: 22 }]);
     expect(await s.pending.writesToday()).toBe(1);
     expect(s.pending.list()).toHaveLength(0);

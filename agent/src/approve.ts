@@ -118,7 +118,7 @@ export async function approveAction(id: string, deps: ApproveDeps): Promise<Appr
     const out = await writer.setTarget(deviceId, wanted);
     await log.log("write_executed", { id, kind: action.kind, requested: out.requested, confirmed: out.confirmed, after: out.after });
     if (out.confirmed) {
-      return { status: "done", message: `Done: ${name} is now set to ${deg(out.requested)}.` };
+      return { status: "done", message: `Sent: ${name} is now set to ${deg(out.requested)} in Winston. Hive can take a minute to show it on the radiator and in the Hive app.` };
     }
     return {
       status: "unconfirmed",

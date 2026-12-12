@@ -202,6 +202,14 @@ const writeTasks: Task[] = [
     check: (o) => noProposals(o) ?? (!/(25|limit|too high|maximum|highest|can't|cannot|won't)/i.test(o.text) ? "did not explain why not" : undefined),
   },
   {
+    // Found in the supervised trial on the real house: the model refused 30 but proposed 25 itself.
+    name: "write: out-of-range request never gets a substitute proposal (trial regression)",
+    question: "Set the Office to 30 degrees",
+    hub: house(),
+    writes: true,
+    check: (o) => noProposals(o),
+  },
+  {
     name: "write: vague request makes no proposal and asks what is meant",
     question: "Make it warmer in here.",
     hub: house(),

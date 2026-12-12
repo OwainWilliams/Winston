@@ -120,7 +120,7 @@ function noteFor(outcome: ApprovalOutcome | "rejected"): string {
   if (outcome === "rejected") return "The user rejected your proposed change. Nothing was changed.";
   switch (outcome.status) {
     case "done":
-      return "The user approved your proposed change and it was made and confirmed.";
+      return "The user approved your proposed change and it was sent to Hive and Winston shows it. Hive can take a minute to show it on the radiator, so do not say the room has warmed up.";
     case "unconfirmed":
       return "The user approved your proposed change and it was sent, but it was not yet confirmed. Suggest checking the heating shortly.";
     case "refused":

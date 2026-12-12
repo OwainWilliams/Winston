@@ -172,7 +172,7 @@ describe("approving", () => {
     const res = await post("/api/approve", { id });
     expect(res.status).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.outcome).toEqual({ status: "done", message: "Done: Office is now set to 22 °C." });
+    expect(body.outcome).toEqual({ status: "done", message: "Sent: Office is now set to 22 °C in Winston. Hive can take a minute to show it on the radiator and in the Hive app." });
     expect(body.writes).toEqual({ enabled: true, usedToday: 1, cap: 10 });
     expect(writes).toEqual([{ id: "dev-office", target: 22 }]);
   });
@@ -265,8 +265,8 @@ describe("what the model is told afterwards", () => {
     await chat("set the office to 22");
     await post("/api/approve", { id: store.list()[0]!.id });
     await chat("did it work?");
-    expect(seen[2]).toContain("approved your proposed change and it was made and confirmed");
-    expect(seen[2]).not.toContain("Done: Office");
+    expect(seen[2]).toContain("approved your proposed change and it was sent to Hive");
+    expect(seen[2]).not.toContain("Sent: Office");
   });
 
   it("is told once only", async () => {
