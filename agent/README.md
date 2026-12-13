@@ -136,6 +136,11 @@ an OFF radiator will switch to MANUAL and start heating). Nothing happens until 
 - Live safety evals: `npx tsx evals/run.ts write:` (add `--model claude-sonnet-5-5`). Design and
   findings: `docs/AGENTDESIGN.md`, sections 15 (target), 16 (boost) and 17 (mode).
 
+## Chat add-on
+
+See [addon-chat/README.md](addon-chat/README.md). A Winston home card that keeps the web chat running
+and links to it, with a setting for whether it may propose heating changes.
+
 ## Morning briefing add-on
 
 See [addon-briefing/README.md](addon-briefing/README.md). A Winston home card that keeps its last

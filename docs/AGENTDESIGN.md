@@ -89,7 +89,7 @@ Why a separate service rather than a Go module or an add-on:
 
 | Option | Verdict |
 |---|---|
-| **Add-on** | Good for the scheduled briefing only. Add-ons are one-shot runs, so they cannot hold a chat. |
+| **Add-on** | Good for the scheduled briefing only. Add-ons are one-shot runs, so they cannot hold a chat. (Later, an add-on that *supervises* the separate service gave the chat a home in Winston without moving it: section 18.) |
 | **Separate service (chosen)** | Fastest to build, keeps Node out of the Go/Ruby core, follows the Turntable pattern. |
 | **Built-in Go module** | Best final polish (ships in the installer, direct `app.db` access) but the most work and means writing the loop in Go. Revisit once the agent has proven useful. |
 
@@ -258,7 +258,7 @@ Minimum set (about 20 tasks):
 3. **Approval-gated writes**: heating first, then websites. Injection and refusal evals. (**Heating target done 2026-12-12**, see section 15; **boost built and trialled 2026-12-12**, see section 16; **mode changes built 2026-12-12**, see section 17, not yet trialled on the real house; websites to follow.)
 4. **Briefing add-on**: scheduled, read-only, shows a home card.
 5. **Polish**: memory notes, prompt caching, menu link, `start-agent.bat`, docs in README.
-6. **Decide on promotion** to a built-in Go module and bundling in the installer.
+6. **Decide on promotion** to a built-in Go module and bundling in the installer. (**Decided 2026-12-13: not a Go module; ship it as an add-on that supervises the agent**, see section 18.)
 
 Each milestone should be usable on its own.
 
@@ -541,3 +541,37 @@ What it showed:
 Mode changes are now trialled for the cases that matter: refusals, the stale-state check, OFF to SCHEDULE, SCHEDULE to MANUAL, MANUAL to OFF and a boost cancelled by a mode switch. **Not trialled:** the main thermostat (refused by design), a SCHEDULE radiator that is mid-schedule and heating, and any case with several radiators at once.
 
 The radiator was left OFF at 7 °C at the end of the trial.
+
+## 18. Putting the chat inside Winston: a supervising add-on (built 2026-12-13)
+
+Milestone 6 asked whether to promote the agent into a built-in Go module. The decision was to **not** do that and to make it an **add-on** instead, which is also what the owner asked for.
+
+### 18.1 The problem
+
+Section 2 rejected add-ons for the chat because Winston runs an add-on as a one-shot program (up to 60 seconds) that prints a card. A chat is a long-running server. So the add-on cannot *be* the chat.
+
+### 18.2 The decision
+
+The add-on (`agent/addon-chat/`) does not contain the chat. It **supervises** it. Every minute it checks the agent's web server is up, starts it if it is not, and prints a card with a link to `http://localhost:7375`, what the chat can do, and today's tokens and approved changes. The chat stays the same separate Node service, so none of the safety design in sections 13 to 17 moves or changes.
+
+| Option | Verdict |
+|---|---|
+| **Supervising add-on (chosen)** | Gives the chat a card, a menu entry and a settings page in Winston, with no Go and no change to the agent. Installed by copying a folder, like the briefing. |
+| Go module that runs the agent loop | Would mean rewriting the loop, the tools and the approval path in Go, and re-earning the trust the trials gave the TypeScript. Not worth it for a card and a link. |
+| Go hub launching the Node service | Puts a model-driven component in the same process tree as the hub that holds the credentials, which section 2 argued against, and needs Go changes. |
+
+### 18.3 Decisions and the reasons
+
+| Decision | Why |
+|---|---|
+| The server is created through WMI (`Win32_Process.Create`), not `Start-Process` | Winston waits for an add-on's output pipe to close. A server started with `Start-Process` inherits that pipe, so Winston would wait for the server to end and then stop the add-on at 60 seconds. Found in the first test, which hung. A WMI-created process inherits nothing. |
+| The environment the agent needs (`APPDATA`, `USERPROFILE` and any `WINSTON_DIR` or `WINSTON_HUB_URL`) is set explicitly in the command | A WMI-created process does not inherit the add-on's environment. Checked by a real read-only question through a server started this way. |
+| It only stops a process **it started**, by recorded process id **and** a command-line check, and stops the whole tree | A reused process id must never kill an unrelated program. The server runs as `cmd`, `node`, `node` (tsx starts a child), and the port is only freed when all end. |
+| If something else already holds port 7375 it shows the link and touches nothing | The user may have run `npm run web` themselves. Start and Restart then report the clash instead of acting. |
+| Heating changes are a setting, off by default; changing it restarts the chat | Read-only is the safe state (section 15). A setting the user changes should take effect without having to find a process. |
+| Auto-start on by default, with an option for manual start and stop. **Stop** only appears with auto-start off | With auto-start on, Stop would be undone a minute later, so offering it would be misleading. |
+| Output to `chat.log`, and the card shows the last lines if the server dies straight away | The chat has no console; failures need somewhere to be read. |
+
+### 18.4 What was verified
+
+Run against the real hub, read-only, with a pipe like Winston's and a 60 second limit: the first run returned in about 7 seconds with valid card JSON; a run with nothing to do takes 2 to 4 seconds; a change to the heating-changes setting restarted the server with the new mode; Stop, Start and Restart worked; with a throwaway listener on 7375 the add-on neither started nor stopped anything and reported the clash; and a server started by the add-on answered a real question from the hub. **Not verified:** running inside Winston itself. The add-on was not installed into the running Winston, so Winston's own runner, the card as drawn, and the buttons are untested. Turning the add-on off does not stop a server that is running (documented in its README).
