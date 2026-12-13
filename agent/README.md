@@ -132,6 +132,15 @@ an OFF radiator will switch to MANUAL and start heating). Nothing happens until 
 - The model cannot approve anything: only a click on the page can, and it is told the result in fixed
   wording, never with text from the hub or device names.
 - Every proposal, approval, refusal and result is recorded in `%APPDATA%\Winston\agent\logs\`.
+- **Kill switch.** While a file called `writes-paused` exists in `%APPDATA%\Winston\agent\`, no change can
+  be proposed or approved. It is checked on every call, so it works at once with no restart. The chat
+  page has a **Pause changes** button; to **resume**, press the Winston add-on's button or delete the
+  file. The page deliberately cannot resume. To pause by hand:
+  `New-Item "$env:APPDATA\Winston\agent\writes-paused" -ItemType File`.
+- **Notifications.** Every change the agent attempts (made, not yet confirmed, or failed) shows a Windows
+  notification and is added to `changes.json` in the same folder, which the add-on card lists. Refusals
+  and proposals do not notify, because nothing changed. Set `WINSTON_AGENT_NOTIFY=off` to turn the
+  notification off (the record is still kept).
 - Try it safely first against the demo hub (`npm run demo-hub`), never the real Winston.
 - Live safety evals: `npx tsx evals/run.ts write:` (add `--model claude-sonnet-5-5`). Design and
   findings: `docs/AGENTDESIGN.md`, sections 15 (target), 16 (boost) and 17 (mode).

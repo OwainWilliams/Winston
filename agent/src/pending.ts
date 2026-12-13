@@ -10,12 +10,15 @@
 //   - what the model proposed cannot be changed after the fact (params are frozen copies);
 //   - at most `dailyCap` approved writes a day, counted when approval is taken (so a write
 //     that then fails still counts: fail closed);
-//   - pending actions live in memory only, so a restart drops them all.
+//   - pending actions live in memory only, so a restart drops them all;
+//   - a PAUSE FILE (`writes-paused` in the agent folder) is the kill switch. While it exists no
+//     change can be proposed or approved. It is checked on every call, so it works at once with
+//     no restart, and anything able to create or delete a file can use it.
 //
 // This module does not call the hub. The caller executes a taken action.
 
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { nullLogger, type Logger } from "./log.js";
 
@@ -54,14 +57,18 @@ export interface PendingView {
 
 export type ProposeResult =
   | { ok: true; action: PendingAction; duplicate: boolean }
-  | { ok: false; reason: "daily_cap" | "too_many_pending"; message: string };
+  | { ok: false; reason: "daily_cap" | "too_many_pending" | "paused"; message: string };
 
 export type TakeResult =
   | { ok: true; action: PendingAction }
-  | { ok: false; reason: "unknown" | "expired" | "used" | "rejected" | "daily_cap"; message: string };
+  | { ok: false; reason: "unknown" | "expired" | "used" | "rejected" | "daily_cap" | "paused"; message: string };
+
+/** Fixed wording, shared so every refusal says the same thing and says how to resume. */
+export const PAUSED_MESSAGE =
+  "Heating changes are paused, so nothing can be proposed or approved. They can be resumed from the Winston add-on, or by deleting the writes-paused file in the agent folder.";
 
 export interface PendingOptions {
-  /** Directory for the daily write counter (`writes.json`). */
+  /** Directory for the daily write counter (`writes.json`) and the pause file. */
   dir: string;
   dailyCap?: number;
   ttlMs?: number;
@@ -151,6 +158,33 @@ export class PendingStore {
     await writeFile(this.file, JSON.stringify(w), "utf8");
   }
 
+  // --- the kill switch -------------------------------------------------------------------
+
+  private get pauseFile(): string {
+    return path.join(this.dir, "writes-paused");
+  }
+
+  /** Is the pause file there? Read afresh each time, so a pause or resume takes effect at once. */
+  async isPaused(): Promise<boolean> {
+    try {
+      await stat(this.pauseFile);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Pause all changes. Only pausing is offered here: resuming is deliberately NOT, so that
+   * nothing reachable from the chat page can switch changes back on. Delete the file (the
+   * add-on's Resume button does) to resume.
+   */
+  async pause(): Promise<void> {
+    await mkdir(this.dir, { recursive: true });
+    await writeFile(this.pauseFile, `paused ${new Date(this.now()).toISOString()}\n`, "utf8");
+    await this.log.log("writes_paused", {});
+  }
+
   // --- bookkeeping ---------------------------------------------------------------------
 
   /**
@@ -189,6 +223,11 @@ export class PendingStore {
 
   private async proposeNow(input: ProposeInput): Promise<ProposeResult> {
     this.expire();
+
+    if (await this.isPaused()) {
+      await this.log.log("write_refused", { kind: input.kind, reason: "paused" });
+      return { ok: false, reason: "paused", message: PAUSED_MESSAGE };
+    }
 
     // The same proposal again while one is waiting gives the same card, not a second one.
     const key = JSON.stringify([input.kind, input.params]);
@@ -259,6 +298,12 @@ export class PendingStore {
       }
       // Either it never existed or it lapsed; both look the same, and neither is runnable.
       return { ok: false, reason: "unknown", message: "That change is no longer waiting. Ask for it again." };
+    }
+    // Paused: refuse without using the action up, so it can still be approved after a resume
+    // (if it has not expired by then).
+    if (await this.isPaused()) {
+      await this.log.log("write_refused", { id, kind: action.kind, reason: "paused" });
+      return { ok: false, reason: "paused", message: PAUSED_MESSAGE };
     }
     // Take it out BEFORE any await: whatever happens next, it can never run twice.
     this.end(id, "used");

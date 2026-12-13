@@ -82,6 +82,7 @@
   <h1><span>Winston</span> · Ask</h1>
   <div class="spacer"></div>
   <div class="meta" id="meta">…</div>
+  <button id="pause" type="button" hidden title="Stops any change being proposed or approved until it is resumed from the Winston add-on">Pause changes</button>
   <button id="new" type="button">New chat</button>
 </header>
 <main id="scroller"><div id="thread" aria-live="polite">
@@ -168,13 +169,25 @@
     busy = value; box.disabled = value; sendBtn.disabled = value; $('new').disabled = value;
     if (!value) box.focus();
   }
-  let writes = { enabled: false, usedToday: 0, cap: 0 };
+  let writes = { enabled: false, usedToday: 0, cap: 0, paused: false };
   let tokens = { used: 0, cap: 0 };
   function setMeta(used, cap) {
     if (used !== undefined) tokens = { used, cap };
     meta.textContent = `${model} · ${k(tokens.used)} of ${k(tokens.cap)} tokens today` +
-      (writes.enabled ? ` · changes ${writes.usedToday} of ${writes.cap}` : ' · read-only');
+      (!writes.enabled ? ' · read-only'
+        : writes.paused ? ' · changes PAUSED'
+        : ` · changes ${writes.usedToday} of ${writes.cap}`);
+    // The page can pause but not resume: resuming is the Winston add-on's button.
+    $('pause').hidden = !writes.enabled || writes.paused;
   }
+  $('pause').addEventListener('click', async () => {
+    $('pause').disabled = true;
+    try {
+      const res = await fetch('/api/pause', { method: 'POST', headers: API_HEADERS, body: '{}' });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && j.writes) { writes = j.writes; setMeta(); }
+    } finally { $('pause').disabled = false; }
+  });
 
   // ---- Approval cards. Built only from data the server sends; every string goes in as text. ----
   const API_HEADERS = { 'Content-Type': 'application/json', 'X-Agent-Token': token };

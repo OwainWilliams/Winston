@@ -17,6 +17,7 @@ import type { Budget } from "../budget.js";
 import type { Config } from "../config.js";
 import type { HeatingWriter } from "../heating-write.js";
 import { nullLogger, type Logger } from "../log.js";
+import type { Announcer } from "../notify.js";
 import type { ToolContext } from "../tools/types.js";
 
 export interface WebOptions {
@@ -28,6 +29,8 @@ export interface WebOptions {
   log?: Logger;
   /** The only way a change reaches the hub. Used only by the approve endpoint. */
   writer?: HeatingWriter;
+  /** Told about every attempted change (recorded, and shown as a notification). */
+  announcer?: Announcer;
   /** The secret the page must send. Made fresh if not given. */
   token?: string;
 }
@@ -124,6 +127,7 @@ function noteFor(outcome: ApprovalOutcome | "rejected"): string {
     case "unconfirmed":
       return "The user approved your proposed change and it was sent, but it was not yet confirmed. Suggest checking the heating shortly.";
     case "refused":
+      if (outcome.reason === "paused") return "The user approved your proposed change but heating changes are PAUSED, so it was NOT made. Nothing was changed. Do not propose changes again until they say they have resumed.";
       return "The user approved your proposed change but it was NOT made (the device had changed, or could not be checked). Nothing was changed.";
     case "failed":
       return "The user approved your proposed change but it failed. Nothing is confirmed as changed.";
@@ -164,14 +168,30 @@ export function createWebServer(options: WebOptions): http.Server & { token: str
     [...conversations.values()].find((e) => e.proposed.has(pendingId));
 
   async function writesState() {
-    return { enabled: writesOn, usedToday: pending ? await pending.writesToday() : 0, cap: pending?.cap ?? 0 };
+    return {
+      enabled: writesOn,
+      usedToday: pending ? await pending.writesToday() : 0,
+      cap: pending?.cap ?? 0,
+      paused: pending ? await pending.isPaused() : false,
+    };
+  }
+
+  /**
+   * Pause all changes. The page can pause but cannot resume: resuming is the add-on's button or
+   * deleting the pause file, so nothing reachable from this page can switch changes back on.
+   */
+  async function pause(req: http.IncomingMessage): Promise<{ ok: boolean; writes: Awaited<ReturnType<typeof writesState>> }> {
+    if (!writesOn || !pending) throw new HttpError(404, "Changes are switched off.");
+    await readJson(req);
+    await pending.pause();
+    return { ok: true, writes: await writesState() };
   }
 
   async function approve(req: http.IncomingMessage): Promise<{ outcome: ApprovalOutcome; writes: Awaited<ReturnType<typeof writesState>> }> {
     if (!writesOn || !pending || !writer) throw new HttpError(404, "Changes are switched off.");
     const body = await readJson(req);
     if (!validPendingId(body.id)) throw new HttpError(400, "Missing change id.");
-    const outcome = await approveAction(body.id, { pending, hub: tools.hub, writer, log });
+    const outcome = await approveAction(body.id, { pending, hub: tools.hub, writer, log, announcer: options.announcer });
     ownerOf(body.id)?.notes.push(noteFor(outcome));
     return { outcome, writes: await writesState() };
   }
@@ -293,6 +313,7 @@ export function createWebServer(options: WebOptions): http.Server & { token: str
         if (req.method === "POST" && path === "/api/chat") return await chat(req, res);
         if (req.method === "POST" && path === "/api/approve") return sendJson(res, 200, await approve(req));
         if (req.method === "POST" && path === "/api/reject") return sendJson(res, 200, await reject(req));
+        if (req.method === "POST" && path === "/api/pause") return sendJson(res, 200, await pause(req));
         if (req.method === "POST" && path === "/api/new") {
           const body = await readJson(req);
           if (validId(body.conversationId)) {
