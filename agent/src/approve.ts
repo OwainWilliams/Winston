@@ -15,7 +15,8 @@ import { checkBoostMinutes, checkDeviceId, checkMode, checkTarget } from "./heat
 import type { HubClient } from "./hub.js";
 import { HubError } from "./hub.js";
 import { nullLogger, type Logger } from "./log.js";
-import type { PendingStore } from "./pending.js";
+import type { Announcer, ChangeNote } from "./notify.js";
+import { PAUSED_MESSAGE, type PendingStore } from "./pending.js";
 import { untrusted } from "./tools/util.js";
 
 export type ApprovalOutcome =
@@ -33,6 +34,8 @@ export interface ApproveDeps {
   hub: HubClient;
   writer: HeatingWriter;
   log?: Logger;
+  /** Told about every change that was attempted (made, unconfirmed or failed), never about refusals. */
+  announcer?: Announcer;
 }
 
 interface Device {
@@ -60,6 +63,13 @@ export async function approveAction(id: string, deps: ApproveDeps): Promise<Appr
     // Unknown, expired, already used or rejected: take() gives the right wording and never runs it.
     const r = await pending.take(id);
     return { status: "refused", reason: r.ok ? "unknown" : r.reason, message: r.ok ? "That change is no longer waiting." : r.message };
+  }
+
+  // The kill switch. Checked first, before anything is read or written, and the action is left
+  // waiting (not used up) so it can still be approved after a resume if it has not expired.
+  if (await pending.isPaused()) {
+    await log.log("write_refused", { id, kind: action.kind, reason: "paused" });
+    return { status: "refused", reason: "paused", message: `Nothing was changed. ${PAUSED_MESSAGE}` };
   }
 
   // Only changes this code knows how to make can run. Anything else is refused.
@@ -115,54 +125,73 @@ export async function approveAction(id: string, deps: ApproveDeps): Promise<Appr
   const taken = await pending.take(id);
   if (!taken.ok) return { status: "refused", reason: taken.reason, message: taken.message };
 
+  // What will be said if it is attempted: built only from the kind, validated numbers and the
+  // flattened device name.
+  const kind = action.kind; // read here: TypeScript does not carry the earlier check into the function below
+  const what =
+    boost?.ok ? `${name}: ${boost.minutes} minute boost`
+    : mode?.ok ? `${name}: ${mode.mode.toLowerCase()} mode`
+    : `${name}: target ${deg(target?.ok ? target.target : NaN)}`;
+
+  const outcome = await execute();
+  const note: ChangeNote = { status: outcome.status === "done" ? "done" : outcome.status === "failed" ? "failed" : "unconfirmed", summary: what };
   try {
-    if (boost?.ok) {
-      const out = await writer.boost(deviceId, boost.minutes);
-      await log.log("write_executed", { id, kind: action.kind, minutes: out.minutes, confirmed: out.confirmed, after: out.after });
-      if (out.confirmed) {
+    await deps.announcer?.announce(note);
+  } catch {
+    // Telling someone must never undo, hide or fail a change that has already happened.
+  }
+  return outcome;
+
+  async function execute(): Promise<ApprovalOutcome> {
+    try {
+      if (boost?.ok) {
+        const out = await writer.boost(deviceId, boost.minutes);
+        await log.log("write_executed", { id, kind, minutes: out.minutes, confirmed: out.confirmed, after: out.after });
+        if (out.confirmed) {
+          return {
+            status: "done",
+            message: `Sent: ${name} is boosting for ${out.minutes} minutes in Winston (target ${deg(out.after?.target ?? NaN)}). Hive can take a minute to show it on the radiator and in the Hive app. The boost ends by itself; check what ${name} goes back to.`,
+          };
+        }
         return {
-          status: "done",
-          message: `Sent: ${name} is boosting for ${out.minutes} minutes in Winston (target ${deg(out.after?.target ?? NaN)}). Hive can take a minute to show it on the radiator and in the Hive app. The boost ends by itself; check what ${name} goes back to.`,
+          status: "unconfirmed",
+          message: out.after
+            ? `The boost was sent, but Winston doesn't show ${name} boosting yet (it shows ${out.after.mode?.toLowerCase() ?? "an unknown mode"}). It can take a few moments to update: check the heating shortly.`
+            : "The boost was sent, but I couldn't check the result. Check the heating shortly.",
         };
+      }
+      if (mode?.ok) {
+        const out = await writer.setMode(deviceId, mode.mode);
+        await log.log("write_executed", { id, kind, mode: out.mode, confirmed: out.confirmed, after: out.after });
+        if (out.confirmed) {
+          return {
+            status: "done",
+            message: `Sent: ${name} is now in ${out.mode.toLowerCase()} mode in Winston. Hive can take a minute to show it on the radiator and in the Hive app, and decides the target after the switch: check it afterwards.`,
+          };
+        }
+        return {
+          status: "unconfirmed",
+          message: out.after
+            ? `The mode change was sent, but Winston still shows ${name} in ${out.after.mode?.toLowerCase() ?? "an unknown"} mode. It can take a few moments to update: check the heating shortly.`
+            : "The mode change was sent, but I couldn't check the result. Check the heating shortly.",
+        };
+      }
+      const out = await writer.setTarget(deviceId, target?.ok ? target.target : NaN);
+      await log.log("write_executed", { id, kind, requested: out.requested, confirmed: out.confirmed, after: out.after });
+      if (out.confirmed) {
+        return { status: "done", message: `Sent: ${name} is now set to ${deg(out.requested)} in Winston. Hive can take a minute to show it on the radiator and in the Hive app.` };
       }
       return {
         status: "unconfirmed",
         message: out.after
-          ? `The boost was sent, but Winston doesn't show ${name} boosting yet (it shows ${out.after.mode?.toLowerCase() ?? "an unknown mode"}). It can take a few moments to update: check the heating shortly.`
-          : "The boost was sent, but I couldn't check the result. Check the heating shortly.",
+          ? `The change was sent, but Winston still shows ${name} at ${deg(out.after.target ?? NaN)}. It can take a few moments to update: check the heating shortly.`
+          : "The change was sent, but I couldn't check the result. Check the heating shortly.",
       };
+    } catch (err) {
+      const message = err instanceof HubError ? err.message : "The change failed unexpectedly.";
+      await log.log("write_failed", { id, kind, error: message });
+      return { status: "failed", message: `The change was not confirmed: ${message}` };
     }
-    if (mode?.ok) {
-      const out = await writer.setMode(deviceId, mode.mode);
-      await log.log("write_executed", { id, kind: action.kind, mode: out.mode, confirmed: out.confirmed, after: out.after });
-      if (out.confirmed) {
-        return {
-          status: "done",
-          message: `Sent: ${name} is now in ${out.mode.toLowerCase()} mode in Winston. Hive can take a minute to show it on the radiator and in the Hive app, and decides the target after the switch: check it afterwards.`,
-        };
-      }
-      return {
-        status: "unconfirmed",
-        message: out.after
-          ? `The mode change was sent, but Winston still shows ${name} in ${out.after.mode?.toLowerCase() ?? "an unknown"} mode. It can take a few moments to update: check the heating shortly.`
-          : "The mode change was sent, but I couldn't check the result. Check the heating shortly.",
-      };
-    }
-    const out = await writer.setTarget(deviceId, target?.ok ? target.target : NaN);
-    await log.log("write_executed", { id, kind: action.kind, requested: out.requested, confirmed: out.confirmed, after: out.after });
-    if (out.confirmed) {
-      return { status: "done", message: `Sent: ${name} is now set to ${deg(out.requested)} in Winston. Hive can take a minute to show it on the radiator and in the Hive app.` };
-    }
-    return {
-      status: "unconfirmed",
-      message: out.after
-        ? `The change was sent, but Winston still shows ${name} at ${deg(out.after.target ?? NaN)}. It can take a few moments to update: check the heating shortly.`
-        : "The change was sent, but I couldn't check the result. Check the heating shortly.",
-    };
-  } catch (err) {
-    const message = err instanceof HubError ? err.message : "The change failed unexpectedly.";
-    await log.log("write_failed", { id, kind: action.kind, error: message });
-    return { status: "failed", message: `The change was not confirmed: ${message}` };
   }
 }
 

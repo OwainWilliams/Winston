@@ -21,8 +21,11 @@ $ErrorActionPreference = "Stop"
 $port = 7375
 $url = "http://localhost:$port"
 
+# Buttons for the kill switch, added to every card once we know the state (see below).
+$script:switchActions = @()
+
 function Show-Card($headline, $detail, $level = "warn", $blocks = @(), $actions = @()) {
-  @{ headline = $headline; detail = $detail; level = $level; blocks = @($blocks); actions = @($actions) } |
+  @{ headline = $headline; detail = $detail; level = $level; blocks = @($blocks); actions = (@($actions) + @($script:switchActions)) } |
     ConvertTo-Json -Compress -Depth 8
   exit 0
 }
@@ -116,9 +119,17 @@ function Start-Agent {
   return "It did not start listening in time. See chat.log in the agent data folder."
 }
 
+# The kill switch: while this file exists the agent cannot propose or approve any heating change.
+# The agent checks it on every call, so Pause and Resume take effect at once, with no restart.
+# Resume lives here (and in deleting the file by hand) on purpose: the chat page can only pause.
+$pauseFile = Join-Path $stateDir "writes-paused"
+$changesFile = Join-Path $stateDir "changes.json"
+
 $startError = $null
 
 switch ($action) {
+  "pause"   { Set-Content -Path $pauseFile -Value ("paused " + (Get-Date -Format "o")) -Encoding ascii }
+  "resume"  { Remove-Item $pauseFile -ErrorAction SilentlyContinue }
   "stop"    { Stop-Agent }
   "start"   { if (-not (Test-Port)) { $startError = Start-Agent } }
   "restart" { Stop-Agent; $startError = Start-Agent }
@@ -139,6 +150,13 @@ switch ($action) {
 $up = Test-Port
 $record = Get-Record
 $ours = Get-OurProcess $record
+
+$paused = Test-Path $pauseFile
+if ($paused) {
+  $script:switchActions = @(@{ id = "resume"; label = "Resume heating changes"; confirm = "Let the agent propose and make heating changes again? You still approve each one." })
+} elseif ($allowChanges) {
+  $script:switchActions = @(@{ id = "pause"; label = "Pause heating changes" })
+}
 
 if ($startError) {
   Show-Card "Agent chat did not start" $startError "bad" @() @(@{ id = "restart"; label = "Try again" })
@@ -169,10 +187,31 @@ if (Test-Path $writesFile) {
 $blocks = @(@{ type = "list"; title = "Open"; rows = @(@{ title = "Winston agent chat"; detail = $url; status = "Open"; level = "ok"; url = $url }) })
 if ($stats.Count -gt 0) { $blocks += @{ type = "stats"; title = "Today"; items = $stats } }
 
+# The latest heating changes the agent attempted (newest first), so a change nobody expected shows here.
+if (Test-Path $changesFile) {
+  try {
+    $rows = @()
+    # Windows PowerShell 5.1 returns a JSON array as ONE object, so loop over it, not through the pipeline.
+    $all = Get-Content $changesFile -Raw | ConvertFrom-Json
+    $shown = 0
+    foreach ($c in $all) {
+      if ($shown++ -ge 5) { break }
+      $when = ([datetime]$c.time).ToString("ddd dd MMM HH:mm")
+      $chip = switch ($c.status) { "done" { "Made" } "unconfirmed" { "Not yet confirmed" } default { "Failed" } }
+      $lvl = switch ($c.status) { "done" { "ok" } "unconfirmed" { "warn" } default { "bad" } }
+      $rows += @{ title = [string]$c.summary; detail = $when; status = $chip; level = $lvl }
+    }
+    if ($rows.Count -gt 0) { $blocks += @{ type = "list"; title = "Recent heating changes"; rows = $rows } }
+  } catch {}
+}
+
 $actions = @()
 if ($ours) {
   $actions += @{ id = "restart"; label = "Restart" }
   if (-not $autoStart) { $actions += @{ id = "stop"; label = "Stop"; confirm = "Stop the agent chat?" } }
 }
 
+if ($paused) {
+  Show-Card "Agent chat is running (heating changes PAUSED)" "Nothing can be proposed or approved until you press Resume. $mode" "warn" $blocks $actions
+}
 Show-Card "Agent chat is running" $mode "ok" $blocks $actions

@@ -239,7 +239,7 @@ describe("chat", () => {
       model: "test-model",
       usedToday: 0,
       cap: 100_000,
-      writes: { enabled: false, usedToday: 0, cap: 0 }, // changes are off unless switched on
+      writes: { enabled: false, usedToday: 0, cap: 0, paused: false }, // changes are off unless switched on
       pending: [],
     });
   });

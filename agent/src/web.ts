@@ -5,6 +5,11 @@
 // Read-only by default. To let the agent PROPOSE heating changes (which you then approve or
 // reject on a card in the page), start it with WINSTON_AGENT_WRITES=on. Nothing is ever
 // changed without your click. WINSTON_AGENT_WRITE_CAP sets the daily limit (default 10).
+//
+// Kill switch: while a file called `writes-paused` exists in the agent folder, no change can be
+// proposed or approved (the page's Pause button creates it; the add-on's Resume button deletes it).
+// Every attempted change is recorded in `changes.json` and shown as a Windows notification
+// (WINSTON_AGENT_NOTIFY=off turns the notification off).
 
 import { createModelClient } from "./agent.js";
 import { Budget } from "./budget.js";
@@ -12,6 +17,7 @@ import { loadConfig } from "./config.js";
 import { createHeatingWriterFor } from "./heating-write.js";
 import { createHubClient } from "./hub.js";
 import { createLogger } from "./log.js";
+import { createAnnouncer } from "./notify.js";
 import { DEFAULT_WRITE_CAP, PendingStore } from "./pending.js";
 import { createWebServer } from "./web/server.js";
 
@@ -33,7 +39,7 @@ const server = createWebServer({
   },
   budget: new Budget(config.agentDir, config.dailyTokenCap),
   log,
-  ...(writes ? { writer: createHeatingWriterFor(config) } : {}),
+  ...(writes ? { writer: createHeatingWriterFor(config), announcer: createAnnouncer({ dir: config.agentDir }) } : {}),
 });
 
 server.on("error", (err: NodeJS.ErrnoException) => {

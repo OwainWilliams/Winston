@@ -8,6 +8,7 @@ import type { ModelClient } from "../src/agent.js";
 import { Budget } from "../src/budget.js";
 import type { Config } from "../src/config.js";
 import type { HeatingWriter } from "../src/heating-write.js";
+import type { Announcer, ChangeNote } from "../src/notify.js";
 import { PendingStore } from "../src/pending.js";
 import { createWebServer } from "../src/web/server.js";
 import { ctxWith } from "./helpers.js";
@@ -50,7 +51,7 @@ let TOKEN: string;
 let writes: { id: string; target: number }[];
 let boosts: { id: string; minutes: number }[];
 
-async function start(model: ModelClient, opts: { writesOn?: boolean; hub?: Record<string, unknown>; cap?: number } = {}) {
+async function start(model: ModelClient, opts: { writesOn?: boolean; hub?: Record<string, unknown>; cap?: number; announcer?: Announcer } = {}) {
   const writesOn = opts.writesOn ?? true;
   writes = [];
   boosts = [];
@@ -76,7 +77,7 @@ async function start(model: ModelClient, opts: { writesOn?: boolean; hub?: Recor
     tools: writesOn ? { ...tools, pending: store } : tools,
     budget: new Budget(dir, config.dailyTokenCap),
     token: "test-token",
-    ...(writesOn ? { writer } : {}),
+    ...(writesOn ? { writer, announcer: opts.announcer } : {}),
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
@@ -124,7 +125,7 @@ describe("with changes switched off (the default)", () => {
     expect((await post("/api/approve", { id: "00000000-0000-0000-0000-000000000000" })).status).toBe(404);
     expect((await post("/api/reject", { id: "00000000-0000-0000-0000-000000000000" })).status).toBe(404);
     const state = JSON.parse((await raw("GET", "/api/state", api())).body);
-    expect(state.writes).toEqual({ enabled: false, usedToday: 0, cap: 0 });
+    expect(state.writes).toEqual({ enabled: false, usedToday: 0, cap: 0, paused: false });
   });
 });
 
@@ -159,7 +160,7 @@ describe("proposing in the chat", () => {
     await start(model);
     await chat("set the office to 22");
     const state = JSON.parse((await raw("GET", "/api/state", api())).body);
-    expect(state.writes).toEqual({ enabled: true, usedToday: 0, cap: 10 });
+    expect(state.writes).toEqual({ enabled: true, usedToday: 0, cap: 10, paused: false });
     expect(state.pending).toHaveLength(1);
     expect(state.pending[0].card.lines[2]).toBe("Change: target 20 °C → 22 °C");
   });
@@ -182,7 +183,7 @@ describe("approving", () => {
     expect(res.status).toBe(200);
     const body = JSON.parse(res.body);
     expect(body.outcome).toEqual({ status: "done", message: "Sent: Office is now set to 22 °C in Winston. Hive can take a minute to show it on the radiator and in the Hive app." });
-    expect(body.writes).toEqual({ enabled: true, usedToday: 1, cap: 10 });
+    expect(body.writes).toEqual({ enabled: true, usedToday: 1, cap: 10, paused: false });
     expect(writes).toEqual([{ id: "dev-office", target: 22 }]);
   });
 
@@ -287,5 +288,69 @@ describe("what the model is told afterwards", () => {
     await chat("two");
     const lastUser = JSON.parse(seen[3]!).filter((m: { role: string }) => m.role === "user").pop();
     expect(JSON.stringify(lastUser)).not.toContain("rejected your proposed change");
+  });
+});
+
+describe("the kill switch on the page", () => {
+  it("the page can pause, and the state then says so", async () => {
+    const { model } = scripted(say("x"));
+    await start(model);
+    const res = await post("/api/pause", {});
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ ok: true, writes: { enabled: true, usedToday: 0, cap: 10, paused: true } });
+    const state = JSON.parse((await raw("GET", "/api/state", api())).body);
+    expect(state.writes.paused).toBe(true);
+  });
+
+  it("needs the page token like every other call, and does nothing when changes are off", async () => {
+    const { model } = scripted(say("x"));
+    await start(model, { writesOn: false });
+    expect((await post("/api/pause", {}, { "Content-Type": "application/json" })).status).toBe(401);
+    expect((await post("/api/pause", {})).status).toBe(404);
+  });
+
+  it("has no way to resume from the page", async () => {
+    const { model } = scripted(say("x"));
+    await start(model);
+    await post("/api/pause", {});
+    for (const route of ["/api/resume", "/api/unpause", "/api/pause/off"]) {
+      expect((await post(route, {})).status).toBe(404);
+    }
+    expect(JSON.parse((await raw("GET", "/api/state", api())).body).writes.paused).toBe(true);
+  });
+
+  it("stops the model proposing, with a card-free answer", async () => {
+    const { model, seen } = scripted(proposeCall(), say("I can't, changes are paused."));
+    const store = await start(model);
+    await post("/api/pause", {});
+    const res = await chat("set the office to 22");
+    expect(doneOf(res.body).pending).toEqual([]);
+    expect(store.list()).toEqual([]);
+    expect(seen[1]).toContain("paused"); // the model was told why
+  });
+
+  it("refuses an approval made before the pause, changes nothing, and tells the model in fixed words", async () => {
+    const { model, seen } = scripted(proposeCall(), say("waiting"), say("ok"));
+    const store = await start(model);
+    await chat("set the office to 22");
+    const id = store.list()[0]!.id;
+    await post("/api/pause", {});
+    const res = await post("/api/approve", { id });
+    expect(JSON.parse(res.body).outcome).toMatchObject({ status: "refused", reason: "paused" });
+    expect(writes).toEqual([]);
+    await chat("any luck?");
+    expect(seen[2]).toContain("PAUSED");
+  });
+});
+
+describe("telling the person about a change", () => {
+  it("announces an approved change once, and nothing for a proposal or a refusal", async () => {
+    const notes: ChangeNote[] = [];
+    const { model } = scripted(proposeCall(), say("waiting"));
+    const store = await start(model, { announcer: { async announce(n) { notes.push(n); } } });
+    await chat("set the office to 22");
+    expect(notes).toEqual([]); // proposing is not a change
+    await post("/api/approve", { id: store.list()[0]!.id });
+    expect(notes).toEqual([{ status: "done", summary: "Office: target 22 °C" }]);
   });
 });
