@@ -89,11 +89,15 @@ export function showToast(title: string, body: string): Promise<void> {
   if (process.platform !== "win32") return Promise.resolve();
   return new Promise((resolve) => {
     try {
+      // NOT `detached: true`. A detached process has no console, and Windows PowerShell then exits
+      // cleanly (code 0, no error) WITHOUT the notification ever reaching Windows. Found by sending
+      // notifications that nobody saw and counting deliveries in the Windows event log. See the
+      // test in tests/notify.test.ts, which guards this.
       const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", TOAST_COMMAND], {
         env: { ...process.env, WINSTON_TOAST_TITLE: title.slice(0, 120), WINSTON_TOAST_BODY: body.slice(0, 240) },
         stdio: "ignore",
         windowsHide: true,
-        detached: true,
+        detached: false,
       });
       child.on("error", () => resolve());
       child.unref();

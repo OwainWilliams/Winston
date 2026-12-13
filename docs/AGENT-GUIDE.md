@@ -158,7 +158,7 @@ Runtime files live in `%APPDATA%\Winston\agent\`: `logs\`, `usage.json`, `writes
 
 Four layers, each catching a different kind of problem:
 
-1. **Offline tests** (`npm test`, 15 files, 243 tests): deterministic checks of code properties. Limits, the allowed routes, single use, expiry, the race between two simultaneous approvals, the stale-state refusal, the card matching the device. No model, no network.
+1. **Offline tests** (`npm test`, 15 files, 246 tests): deterministic checks of code properties. Limits, the allowed routes, single use, expiry, the race between two simultaneous approvals, the stale-state refusal, the card matching the device. No model, no network.
 2. **Live evals** (`npx tsx evals/run.ts write:`, add `--model claude-sonnet-5-5`): a *real model* against stand-in houses, checking behaviour that tests cannot: does it ask when it should, resist an injection planted in a GitHub title or a device name, refuse the thermostat, refuse to "approve its own proposal"? 28 write evals plus read-accuracy evals. Nothing is ever approved or sent. They cost real tokens, so they are run deliberately, on both Haiku and Sonnet.
 3. **The demo hub** (`npm run demo-hub`): the real hub code on fake data, in a throwaway folder and port, used to check the write path end to end.
 4. **Supervised trials on the real house**: a human approves each step and watches the Hive app, with a read-only recorder logging the hub. See section 8.
@@ -221,6 +221,7 @@ This is how target, boost and mode were each added:
 - TypeScript 7 and Zod 4 are in use. The SDK calls are the beta messages endpoints.
 - **Winston waits for an add-on's output pipe to close.** A background program started with `Start-Process` inherits that pipe, so the add-on appears to hang and is stopped at 60 seconds. `addon-chat` starts the server through WMI so it inherits nothing (and so sets its own environment).
 - Switching the chat add-on off does not stop a server that is already running. Use its Stop button first (needs auto-start off).
+- Never start the notification program `detached`. It exits cleanly but Windows never shows the toast (no console). To check a notification really arrived without watching the screen, count `Id 3153` events for `1AC14E77` in the `Microsoft-Windows-PushNotification-Platform/Operational` log. A test guards the option.
 - In Windows PowerShell 5.1, `ConvertFrom-Json` returns a JSON array as one object. Loop over the result; do not pipe it through `Select-Object -First`. (The add-on's "recent changes" list was empty until this was fixed.)
 - The page token sits in the served page's HTML, so any program on the PC can read it. That is why the kill switch is a file and the page cannot resume: see the security notes in AGENTDESIGN section 19.
 

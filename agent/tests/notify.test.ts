@@ -1,8 +1,16 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CHANGES_FILE, createAnnouncer, readChanges, recordChange, TOAST_COMMAND, toastTitle } from "../src/notify.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANGES_FILE, createAnnouncer, readChanges, recordChange, showToast, TOAST_COMMAND, toastTitle } from "../src/notify.js";
+
+const spawned: { command: string; args: string[]; options: Record<string, unknown> }[] = [];
+vi.mock("node:child_process", () => ({
+  spawn: (command: string, args: string[], options: Record<string, unknown>) => {
+    spawned.push({ command, args, options });
+    return { on: () => undefined, unref: () => undefined };
+  },
+}));
 
 let dir: string;
 beforeEach(async () => {
@@ -90,5 +98,38 @@ describe("the notification program", () => {
 
   it("does not embed any change text, so hostile text cannot become code", () => {
     expect(script).not.toContain("Office");
+  });
+});
+
+describe("starting the notification program", () => {
+  const realPlatform = process.platform;
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: realPlatform });
+    spawned.length = 0;
+  });
+
+  it("is NOT detached: a detached PowerShell has no console and its notification never reaches Windows", async () => {
+    Object.defineProperty(process, "platform", { value: "win32" });
+    await showToast("Title", "Body");
+    expect(spawned).toHaveLength(1);
+    expect(spawned[0]!.options.detached).toBe(false);
+    expect(spawned[0]!.options.windowsHide).toBe(true);
+  });
+
+  it("passes the words in the environment, not in the arguments, and cuts them to a safe length", async () => {
+    Object.defineProperty(process, "platform", { value: "win32" });
+    await showToast("T".repeat(500), "B".repeat(500));
+    const { args, options } = spawned[0]!;
+    expect(args.join(" ")).not.toContain("TTTT");
+    expect(args).toContain(TOAST_COMMAND);
+    const env = options.env as Record<string, string>;
+    expect(env.WINSTON_TOAST_TITLE).toHaveLength(120);
+    expect(env.WINSTON_TOAST_BODY).toHaveLength(240);
+  });
+
+  it("starts nothing off Windows", async () => {
+    Object.defineProperty(process, "platform", { value: "linux" });
+    await showToast("Title", "Body");
+    expect(spawned).toHaveLength(0);
   });
 });
