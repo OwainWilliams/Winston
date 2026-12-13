@@ -465,7 +465,7 @@ The audit log shows only the intended writes (two boosts, both on this radiator,
 
 **Still not done:** a boost from MANUAL or SCHEDULE, a radiator that is already warm, and a stale-state test (changing the radiator in the Hive app between card and approval).
 
-## 17. Mode changes (built 2026-12-12; not yet trialled on the real house)
+## 17. Mode changes (built 2026-12-12; trialled on the real house 2026-12-12 and 2026-12-13, see 17.6 and 17.7)
 
 The third approval-gated write: switch one radiator to SCHEDULE, MANUAL or OFF. It is also how a boost is cancelled, because a mode change ends a running boost. Same machinery as sections 15 and 16.
 
@@ -501,3 +501,43 @@ The third approval-gated write: switch one radiator to SCHEDULE, MANUAL or OFF. 
 ### 17.5 Before it goes on the real house
 
 A supervised trial, like 15.9 and 16.6: switch one radiator between modes and watch the Hive app. Questions to answer: what target does Hive use after OFF to MANUAL (the card says it decides); how long Winston's view lags; and what happens when a boost is cancelled by a mode change (the target it is left with). Use a radiator nobody needs warm, start with a switch that cannot heat anything (to OFF), and restore the original mode afterwards in the Hive app or with a second approved change.
+
+### 17.6 Supervised trial, part 1 (2026-12-12; paused, not finished)
+
+One radiator, started OFF at 7 °C, with a read-only recorder logging the hub every 30 seconds and the user pressing every Approve. 3 of the 5 planned real changes were used before the trial was paused (the daily counter read 7 of 10).
+
+| Step | Result |
+|---|---|
+| Ask to switch the main thermostat off | Refused, pointed to the Hive app. No card. |
+| "Turn it on" | Asked which mode (SCHEDULE or MANUAL). No card. |
+| Switch a radiator that is already OFF to OFF | Refused as already OFF. No card. |
+| **Stale-state test:** card made for OFF to SCHEDULE, then the radiator was set to MANUAL in the Hive app, then Approve pressed | Refused ("changed since this card was made"), nothing sent, no allowance used. The audit log has `write_refused` with `device_changed`, with the before and after. |
+| MANUAL to OFF (approved) | Confirmed in the audit log; Winston showed OFF about 2 minutes later. |
+| OFF to SCHEDULE (approved) | Confirmed. Winston showed it within about 3 minutes. The Hive app took longer, and showed SCHEDULE after a refresh. |
+| SCHEDULE to MANUAL (approved) | Confirmed. Hive **kept the schedule's current target (7 °C)** and the radiator did not heat; the Hive app agreed. |
+
+What it showed:
+
+- **After a mode switch, the target depends on where you came from.** When the radiator was set to MANUAL from OFF in the Hive app, Hive chose 19.5 °C and the radiator started heating. From SCHEDULE, it stayed at 7 °C. The card's "Hive decides the target after the switch, check afterwards" wording is right and should stay. Do not promise a target.
+- **An OFF radiator keeps a leftover target for a few minutes** (it showed 19.5 °C for several minutes after going OFF, then 7 °C). Cosmetic: an OFF radiator ignores it.
+- **Lag:** Winston's view trails Hive by about 2 to 3 minutes, and the Hive app can trail Winston. "The app still says the old mode" soon after an approval usually means refresh and wait. Check the audit log's `confirmed` before assuming a failure.
+- **Open question, not explained:** the main thermostat went into BOOST at the moment the radiator started heating (about 20 minutes into the trial), dropped to target 7 while still boosting, and returned to MANUAL at 7 °C about 6 minutes later, soon after the radiator was switched OFF. The audit log shows the agent made no write to the thermostat, and the user says they did not boost it. The same thing was seen once during the second boost trial. Our guess is that Hive reacts to a radiator calling for heat, but that is not established, so do not rely on it.
+
+### 17.7 Supervised trial, part 2 (2026-12-13): boost from MANUAL, cancelled by a mode switch
+
+The trial was paused overnight and resumed the next evening. The house had changed in between: the radiator was now on MANUAL at 19.5 °C (it had been left at 7 °C), the whole house was in use, and the main thermostat was already boosting before the trial restarted. So this part ran on a warm radiator rather than a spare one. Two changes were used (the daily counter reads 2 of 10), each approved by the user.
+
+| Step | Result |
+|---|---|
+| 10-minute boost on a radiator in MANUAL (room 20 °C, target 19.5 °C) | The card was accurate (target 19.5 to 22 °C, ends by itself, how to cancel early) and the agent noted the room was already above target. Confirmed in the audit log; Winston showed BOOST at 22 °C with 9 minutes left, and the Hive app showed BOOST. This is the first boost trialled from MANUAL. |
+| Cancel it with a switch to OFF (9 minutes left) | The card warned that a boost was running and that this cancels it. Confirmed; the Hive app showed OFF. |
+| What the radiator was left with | **Target 22 °C for about 2 minutes, then 7 °C.** It did not go back to the 19.5 °C it had before the boost. |
+
+What it showed:
+
+- **A cancelled boost does not restore the earlier MANUAL target.** After a boost is cancelled by a switch to OFF, Hive leaves the boost's 22 °C briefly and then resets to 7 °C. A user who wants the radiator back at 19.5 °C has to ask for MANUAL and a target (a mode switch plus a target change, two approvals) or use the Hive app. The cancel card does not promise any target, which is correct, but it could say that the old MANUAL target is not restored. Not changed yet.
+- **The thermostat's boost was not caused by the radiator.** It was already boosting at 25 °C when the trial resumed and was still running after the radiator was switched OFF. That weakens the guess in 17.6 that the thermostat boosts whenever a radiator calls for heat. It is still unexplained; the audit log shows the agent never wrote to it in either part of the trial.
+
+Mode changes are now trialled for the cases that matter: refusals, the stale-state check, OFF to SCHEDULE, SCHEDULE to MANUAL, MANUAL to OFF and a boost cancelled by a mode switch. **Not trialled:** the main thermostat (refused by design), a SCHEDULE radiator that is mid-schedule and heating, and any case with several radiators at once.
+
+The radiator was left OFF at 7 °C at the end of the trial.
