@@ -25,6 +25,13 @@ starts) and shows its state. Design notes: [AGENTDESIGN.md section 18](../../doc
 - If the chat is not running and auto-start is on, it starts it. The card then says
   **Agent chat is running**, with the link, what it can do, and today's tokens and approved changes.
 - Changing the heating-changes setting restarts the chat on the next run so the new setting applies.
+- **Kill switch.** With heating changes allowed, the card has **Pause heating changes**. While paused,
+  the card turns amber and says so, and the agent can neither propose nor approve any change (it
+  checks on every call, so no restart is needed). **Resume heating changes** is only here, and in
+  deleting `%APPDATA%\Winston\agent\writes-paused` by hand: the chat page can pause but never resume.
+- **Recent heating changes.** The card lists the last five changes the agent attempted (made, not yet
+  confirmed, or failed), so a change you did not expect shows up here. Each also shows a Windows
+  notification when it happens.
 - **Restart** always works on a server this add-on started. **Stop** appears only with auto-start off
   (otherwise it would just start again a minute later).
 - It only stops a process **it started**: the process id is kept in `%APPDATA%\Winston\agent\chat.json`

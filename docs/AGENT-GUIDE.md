@@ -102,6 +102,8 @@ This is the heart of the design. A model can be fooled by text it reads (a GitHu
 | After a write the device is **read back**; "confirmed" means Winston now shows it. | We report what is true, not what we hoped. | `heating-write.ts`, `approve.ts` |
 | The model is told outcomes in **fixed wording only**, never with text from the hub or device names. | Closes a way for hostile text to reach the model after a decision. | `web/server.ts` (`noteFor`) |
 | Writes are **off by default** (`WINSTON_AGENT_WRITES=on`). | Read-only is the safe state. | `src/web.ts` |
+| A **kill switch**: while a `writes-paused` file exists, nothing can be proposed or approved. Checked on every call, so no restart. The page can pause but **cannot resume** (the add-on button or deleting the file does). | An instant way to stop all changes, and nothing reachable from the page can turn them back on. | `src/pending.ts`, `src/approve.ts`, `addon-chat/` |
+| **Every attempted change is announced** outside the chat: a Windows notification and a record the add-on card shows. Built from trusted pieces only (never model text), and a failure to announce never blocks or hides a change. | If anything other than you ever causes a change, you hear about it somewhere it cannot hide. | `src/notify.ts`, `src/approve.ts` |
 | Outside text (GitHub titles, device and site names, error text) is flattened and cut short, and the prompt says it is **data, not instructions**. | Prompt-injection defence in depth. | `tools/util.ts` (`untrusted`), `prompt.ts` |
 
 The most important property is **defence in depth**: the prompt asks the model to behave, but no safety property *relies* on that. If the model misbehaves completely, the worst case is a wrong card that a person has to read and approve.
@@ -138,7 +140,8 @@ Everything is under `agent/` unless noted.
 | `src/log.ts` | JSON log of events (`logs/YYYY-MM-DD.jsonl`), including every proposal, approval, refusal and result. For debugging and audit |
 | `src/hub.ts` | Hub client: read-only `GET` for tools, plus a transport only the writers use |
 | `src/tools/` | The tools. `overview`, `heating`, `websites`, `github` read; `propose.ts` proposes; `index.ts` is the registry (write tools exist only when writes are on) |
-| `src/pending.ts` | Pending-action store: ids, expiry, single use, serial queue, daily write counter |
+| `src/pending.ts` | Pending-action store: ids, expiry, single use, serial queue, daily write counter, and the pause-file kill switch |
+| `src/notify.ts` | Tells you about every attempted change: the `changes.json` record and the Windows notification (a fixed script, words passed as environment variables) |
 | `src/approve.ts` | The **only** code that turns a pending action into a hub write |
 | `src/heating-write.ts` | The restricted writer (three routes, limits, read-back) |
 | `src/briefing.ts`, `src/briefing-main.ts`, `addon-briefing/` | The briefing add-on |
@@ -155,7 +158,7 @@ Runtime files live in `%APPDATA%\Winston\agent\`: `logs\`, `usage.json`, `writes
 
 Four layers, each catching a different kind of problem:
 
-1. **Offline tests** (`npm test`, 13 files, 211 tests): deterministic checks of code properties. Limits, the allowed routes, single use, expiry, the race between two simultaneous approvals, the stale-state refusal, the card matching the device. No model, no network.
+1. **Offline tests** (`npm test`, 15 files, 243 tests): deterministic checks of code properties. Limits, the allowed routes, single use, expiry, the race between two simultaneous approvals, the stale-state refusal, the card matching the device. No model, no network.
 2. **Live evals** (`npx tsx evals/run.ts write:`, add `--model claude-sonnet-5-5`): a *real model* against stand-in houses, checking behaviour that tests cannot: does it ask when it should, resist an injection planted in a GitHub title or a device name, refuse the thermostat, refuse to "approve its own proposal"? 28 write evals plus read-accuracy evals. Nothing is ever approved or sent. They cost real tokens, so they are run deliberately, on both Haiku and Sonnet.
 3. **The demo hub** (`npm run demo-hub`): the real hub code on fake data, in a throwaway folder and port, used to check the write path end to end.
 4. **Supervised trials on the real house**: a human approves each step and watches the Hive app, with a read-only recorder logging the hub. See section 8.
@@ -218,6 +221,8 @@ This is how target, boost and mode were each added:
 - TypeScript 7 and Zod 4 are in use. The SDK calls are the beta messages endpoints.
 - **Winston waits for an add-on's output pipe to close.** A background program started with `Start-Process` inherits that pipe, so the add-on appears to hang and is stopped at 60 seconds. `addon-chat` starts the server through WMI so it inherits nothing (and so sets its own environment).
 - Switching the chat add-on off does not stop a server that is already running. Use its Stop button first (needs auto-start off).
+- In Windows PowerShell 5.1, `ConvertFrom-Json` returns a JSON array as one object. Loop over the result; do not pipe it through `Select-Object -First`. (The add-on's "recent changes" list was empty until this was fixed.)
+- The page token sits in the served page's HTML, so any program on the PC can read it. That is why the kill switch is a file and the page cannot resume: see the security notes in AGENTDESIGN section 19.
 
 ---
 
@@ -237,4 +242,5 @@ Update it in the same pull request whenever:
 | 2026-12-12 | Guide created. Covers milestones 1 to 4, target and boost (trialled) and mode (built, trial planned). |
 | 2026-12-12 | Mode trial part 1 recorded (section 8): stale-state check passed, three mode switches confirmed, thermostat-boost question left open. Milestone table updated. |
 | 2026-12-13 | Milestone 6 decided: no Go module; added the chat add-on (`addon-chat/`) that supervises the web chat. Milestone table, code map, gotchas updated. Design in AGENTDESIGN section 18. |
+| 2026-12-13 | Added the kill switch (`writes-paused` file, page can pause but not resume, add-on Pause and Resume) and change notifications (`notify.ts`, Windows notification plus the add-on's recent-changes list). Rules table, code map, test count and gotchas updated. Design in AGENTDESIGN section 19. |
 | 2026-12-13 | Mode trial finished: a boost from MANUAL, cancelled by a mode switch. A cancelled boost leaves 22 °C briefly, then 7 °C, not the old target. Milestone table and trials table updated. |

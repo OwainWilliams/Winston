@@ -575,3 +575,43 @@ The add-on (`agent/addon-chat/`) does not contain the chat. It **supervises** it
 ### 18.4 What was verified
 
 Run against the real hub, read-only, with a pipe like Winston's and a 60 second limit: the first run returned in about 7 seconds with valid card JSON; a run with nothing to do takes 2 to 4 seconds; a change to the heating-changes setting restarted the server with the new mode; Stop, Start and Restart worked; with a throwaway listener on 7375 the add-on neither started nor stopped anything and reported the clash; and a server started by the add-on answered a real question from the hub. **Not verified:** running inside Winston itself. The add-on was not installed into the running Winston, so Winston's own runner, the card as drawn, and the buttons are untested. Turning the add-on off does not stop a server that is running (documented in its README).
+
+## 19. A kill switch and change notifications (built 2026-12-13)
+
+Two safety additions, picked from a review of where the design was weakest: no way to stop all changes instantly, and no signal outside the chat when a change happens.
+
+### 19.1 The kill switch
+
+A file called `writes-paused` in the agent folder. While it exists, **no change can be proposed and none can be approved**. It is checked on every call (a `stat`, no caching), so pausing and resuming take effect at once with no restart, and anything that can create or delete a file can use it.
+
+| Decision | Why |
+|---|---|
+| A file, not a setting or an endpoint | It works when the chat is crashed, hung or stopped, from the add-on, from a terminal or from Explorer. The check lives in the one store (`PendingStore`) that both proposing and approving pass through, and again at the start of `approveAction`, so no path goes round it. |
+| Approving while paused is refused **before** the heating is read or written, and the change is left waiting, not spent | Nothing is touched while paused, and a change can still be approved after a resume if it has not expired (10 minutes). It does not use up any of the daily allowance. |
+| Proposing while paused is refused with fixed wording that says how to resume | The model is told why, and a person reading the log sees the same message. |
+| The chat page can **pause but not resume** | The page token is embedded in the served page, so any program on the PC can read it (see 19.3). If the page could resume, that program could undo the pause. Resume is only the add-on's button, or deleting the file. There is also no resume route at all, which a test checks. |
+| The model is told "PAUSED" in fixed wording after a refused approval | It should stop proposing and not claim anything happened. |
+
+### 19.2 Notifications
+
+Every change the agent **attempts** (made, sent but not yet confirmed, or failed) is recorded in `changes.json` (newest first, last 20) and shown as a Windows notification. Refusals and proposals are not announced, because nothing changed.
+
+| Decision | Why |
+|---|---|
+| The wording is built from trusted pieces: the kind of change, validated numbers and a device name that has been flattened and cut to 60 characters | Nothing the model wrote reaches a notification, and a hostile device name cannot inject text. A test checks a newline-and-instructions name. |
+| The notification program is started with fixed arguments and an encoded fixed script; the words travel in environment variables and are added as XML text nodes | They can never be run or read as markup. A test checks the script contains no change text and no `Invoke-Expression`. |
+| Telling is best-effort and runs **after** the change; every failure is swallowed | A broken notification must never block, undo or hide a change. The record is written first so it survives a notification failure, and the reverse. |
+| The add-on card lists the latest five | A change you did not expect shows somewhere that does not depend on the chat page being open. |
+| `WINSTON_AGENT_NOTIFY=off` turns the notification off (the record stays) | Some people will find them noisy. |
+
+### 19.3 What this does not fix
+
+- A program that can read the page token can still **approve**: it can fetch the page, read the token and send the request. The notification does not stop that; it makes it **visible**, and the kill switch lets you stop it. Closing the gap needs a stronger approval (a code shown only in the terminal or the add-on card, or Windows Hello). Still open.
+- A program running as you can also delete the pause file or the record. Neither is a boundary against that; they protect against mistakes and against the model, and make misuse visible.
+- If notifications are blocked by Windows (Focus Assist, policy) the record still shows the change on the add-on card.
+
+### 19.4 What was verified
+
+- 32 new offline tests (243 in all): the pause file (created, noticed at once, noticed going, made by hand, no resume on the store), proposing and approving while paused for every kind of change, a paused approval leaving the change waiting and then working after a resume, the store refusing to hand out an action while paused, the announcer's wording and failure handling, a hostile device name, the record's ordering and limit, the fixed notification script, and through the real server: the page pausing, no resume route, the model told, and an announcement after an approval.
+- Against a real server started by the add-on in a throwaway folder: Pause and Resume from the card flipped the server's state at once, the page's pause worked, and `/api/resume` and `/api/unpause` returned 404; the card listed the recent changes with the right chips and showed the amber paused state with a Resume button.
+- One test notification was sent through the real code. **Not verified:** a notification after a real approval on the live heating, and the card inside the running Winston (the add-on is installed but was off at the time).
