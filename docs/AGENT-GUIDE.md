@@ -21,7 +21,7 @@ It is a **butler, not a robot**. It can look at everything. It can *propose* a s
 | 3 | Approval-gated writes | Heating **target**, **boost** and **mode** built. Target and boost trialled on the real house. Mode built and trialled on the real house. Websites next. GitHub writes deferred. |
 | 4 | Morning briefing add-on | Done, running in the owner's Winston |
 | 5 | Polish (menu link, start script, memory notes) | Not started |
-| 6 | Decide whether to promote it into the Go hub and installer | Not started |
+| 6 | Decide whether to promote it into the Go hub and installer | Decided: **no Go module**. An add-on (`agent/addon-chat`) supervises the chat and gives it a Winston card. Built and tested outside Winston; not yet installed into a running Winston. |
 
 ---
 
@@ -70,7 +70,7 @@ The tools in `src/tools/` are **read-only**: `get_overview`, `get_heating` (plus
 | Manual loop, not a framework | It is short, and we need to check budgets and safety rules at exact points. |
 | Hard caps checked before each call | A bug or a chatty model must not be able to run up a bill. |
 | Read-only first | We shipped and trusted reading before we let it write anything. |
-| Separate service, not inside the hub | The hub is stable and handles credentials. A new, model-driven component should not share its process. Promotion is milestone 6. |
+| Separate service, not inside the hub | The hub is stable and handles credentials. A new, model-driven component should not share its process. Milestone 6 kept it that way: rather than a Go module, an add-on **supervises** the service (section 5). |
 
 ---
 
@@ -142,6 +142,7 @@ Everything is under `agent/` unless noted.
 | `src/approve.ts` | The **only** code that turns a pending action into a hub write |
 | `src/heating-write.ts` | The restricted writer (three routes, limits, read-back) |
 | `src/briefing.ts`, `src/briefing-main.ts`, `addon-briefing/` | The briefing add-on |
+| `addon-chat/` | The chat add-on: a PowerShell launcher that keeps `src/web.ts` running and shows a card with a link. It only stops a process it started. Settings: agent folder, "may propose heating changes", auto-start |
 | `tests/` | Offline tests (vitest), one file per area |
 | `evals/run.ts` | Live evals that run a real model against stand-in houses |
 | `scripts/demo-hub.ps1` | Runs the hub in demo mode (fake data) in its own folder and port |
@@ -215,6 +216,8 @@ This is how target, boost and mode were each added:
 - A radiator in OFF mode ignores its target but may still show a leftover (a boost left 22 °C for a few minutes).
 - Hive can turn away rapid changes; the hub already waits and retries once. Keep trials to a few changes.
 - TypeScript 7 and Zod 4 are in use. The SDK calls are the beta messages endpoints.
+- **Winston waits for an add-on's output pipe to close.** A background program started with `Start-Process` inherits that pipe, so the add-on appears to hang and is stopped at 60 seconds. `addon-chat` starts the server through WMI so it inherits nothing (and so sets its own environment).
+- Switching the chat add-on off does not stop a server that is already running. Use its Stop button first (needs auto-start off).
 
 ---
 
@@ -233,4 +236,5 @@ Update it in the same pull request whenever:
 |---|---|
 | 2026-12-12 | Guide created. Covers milestones 1 to 4, target and boost (trialled) and mode (built, trial planned). |
 | 2026-12-12 | Mode trial part 1 recorded (section 8): stale-state check passed, three mode switches confirmed, thermostat-boost question left open. Milestone table updated. |
+| 2026-12-13 | Milestone 6 decided: no Go module; added the chat add-on (`addon-chat/`) that supervises the web chat. Milestone table, code map, gotchas updated. Design in AGENTDESIGN section 18. |
 | 2026-12-13 | Mode trial finished: a boost from MANUAL, cancelled by a mode switch. A cancelled boost leaves 22 °C briefly, then 7 °C, not the old target. Milestone table and trials table updated. |
