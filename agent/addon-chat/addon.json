@@ -1,10 +1,10 @@
 {
   "name": "Agent chat",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "agent.ps1"],
   "every_minutes": 1,
   "settings": [
-    { "key": "AGENT_DIR", "label": "Full path to the agent folder (the one with package.json)" },
+    { "key": "AGENT_DIR", "label": "Full path to the agent folder. Leave empty to use the one install.ps1 remembered" },
     { "key": "ALLOW_CHANGES", "label": "Let it propose heating changes? Type on to allow (you still approve each one). Anything else is read-only" },
     { "key": "AUTO_START", "label": "Start the chat automatically? Type off to start and stop it with the buttons instead (default on)" }
   ]

@@ -571,6 +571,7 @@ The add-on (`agent/addon-chat/`) does not contain the chat. It **supervises** it
 | Heating changes are a setting, off by default; changing it restarts the chat | Read-only is the safe state (section 15). A setting the user changes should take effect without having to find a process. |
 | Auto-start on by default, with an option for manual start and stop. **Stop** only appears with auto-start off | With auto-start on, Stop would be undone a minute later, so offering it would be misleading. |
 | Output to `chat.log`, and the card shows the last lines if the server dies straight away | The chat has no console; failures need somewhere to be read. |
+| The agent folder is remembered by `install.ps1` in `agent-dir.txt` beside the installed add-on; the setting overrides it (added in 0.2.1) | Winston's add-on settings are text boxes only, with no folder picker, and typing a path is the clumsiest step. The file is written only to the installed copy, so a personal path is never committed. A bad remembered path gives the setup card, not a crash. |
 
 ### 18.4 What was verified
 
