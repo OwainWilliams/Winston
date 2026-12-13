@@ -10,10 +10,19 @@ starts) and shows its state. Design notes: [AGENTDESIGN.md section 18](../../doc
 ## Install
 
 1. In the agent folder run `npm install` (once) and make sure `ant auth status` shows you are signed in.
-2. Copy this `addon-chat` folder to `%APPDATA%\Winston\addons\agent-chat`
-   (the Winston tray menu has **Open add-ons folder**).
-3. In Winston, **Settings → Add-ons**: switch **Agent chat** on and enter:
-   - **Full path to the agent folder**, for example `C:\Users\you\Dev\Winston\agent`.
+2. From this folder run the installer:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+   ```
+
+   It copies the add-on to `%APPDATA%\Winston\addons\agent-chat` and remembers where the agent folder
+   is (in `agent-dir.txt` beside the installed copy, never in the repository), so you do not have to
+   type a path. Run it again after pulling a new version: it replaces the files and keeps your
+   settings.
+3. In Winston, **Settings → Add-ons**: switch **Agent chat** on. The settings are all optional:
+   - **Full path to the agent folder**: leave empty to use the one the installer remembered. Fill it in
+     only to point somewhere else (Winston's settings have no folder picker, so it is a text box).
    - **Let it propose heating changes?** Type `on` to allow. Anything else (including empty) is
      read-only. Even when on, the agent only *proposes*: you press Approve on the page.
    - **Start the chat automatically?** Empty or `on`: it is started whenever it is not running.

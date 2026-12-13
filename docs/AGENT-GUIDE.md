@@ -145,7 +145,7 @@ Everything is under `agent/` unless noted.
 | `src/approve.ts` | The **only** code that turns a pending action into a hub write |
 | `src/heating-write.ts` | The restricted writer (three routes, limits, read-back) |
 | `src/briefing.ts`, `src/briefing-main.ts`, `addon-briefing/` | The briefing add-on |
-| `addon-chat/` | The chat add-on: a PowerShell launcher that keeps `src/web.ts` running and shows a card with a link. It only stops a process it started. Settings: agent folder, "may propose heating changes", auto-start |
+| `addon-chat/` | The chat add-on: a PowerShell launcher that keeps `src/web.ts` running and shows a card with a link. It only stops a process it started. Settings: agent folder (optional: `install.ps1` remembers it), "may propose heating changes", auto-start. `install.ps1` installs or updates it into Winston |
 | `tests/` | Offline tests (vitest), one file per area |
 | `evals/run.ts` | Live evals that run a real model against stand-in houses |
 | `scripts/demo-hub.ps1` | Runs the hub in demo mode (fake data) in its own folder and port |
@@ -243,5 +243,6 @@ Update it in the same pull request whenever:
 | 2026-12-12 | Guide created. Covers milestones 1 to 4, target and boost (trialled) and mode (built, trial planned). |
 | 2026-12-12 | Mode trial part 1 recorded (section 8): stale-state check passed, three mode switches confirmed, thermostat-boost question left open. Milestone table updated. |
 | 2026-12-13 | Milestone 6 decided: no Go module; added the chat add-on (`addon-chat/`) that supervises the web chat. Milestone table, code map, gotchas updated. Design in AGENTDESIGN section 18. |
+| 2026-12-13 | Chat add-on 0.2.1: `install.ps1` installs it and remembers the agent folder, so the path setting is optional (Winston's add-on settings have no folder picker). Code map updated. |
 | 2026-12-13 | Added the kill switch (`writes-paused` file, page can pause but not resume, add-on Pause and Resume) and change notifications (`notify.ts`, Windows notification plus the add-on's recent-changes list). Rules table, code map, test count and gotchas updated. Design in AGENTDESIGN section 19. |
 | 2026-12-13 | Mode trial finished: a boost from MANUAL, cancelled by a mode switch. A cancelled boost leaves 22 °C briefly, then 7 °C, not the old target. Milestone table and trials table updated. |

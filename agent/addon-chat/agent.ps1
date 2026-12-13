@@ -30,9 +30,15 @@ function Show-Card($headline, $detail, $level = "warn", $blocks = @(), $actions 
   exit 0
 }
 
+# Where the agent's code is: the setting if it is filled in, otherwise the path that install.ps1
+# remembered in agent-dir.txt next to this script (so most people never type it).
 $dir = $env:WINSTON_SETTING_AGENT_DIR
+if (-not $dir) {
+  $remembered = Join-Path $PSScriptRoot "agent-dir.txt"
+  if (Test-Path $remembered) { $dir = (Get-Content $remembered -Raw -Encoding UTF8).Trim() }
+}
 if (-not $dir -or -not (Test-Path (Join-Path $dir "src\web.ts"))) {
-  Show-Card "Agent chat needs setting up" "In Settings, enter the full path to the agent folder (the one with package.json)"
+  Show-Card "Agent chat needs setting up" "Run install.ps1 from the agent's addon-chat folder, or in Settings enter the full path to the agent folder (the one with package.json)"
 }
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $node) { Show-Card "Agent chat needs Node.js" "Install Node.js 20 or newer, then try again" }
