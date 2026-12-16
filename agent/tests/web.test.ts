@@ -139,6 +139,40 @@ describe("who may talk to it", () => {
     expect(fetchSite.status).toBe(403);
   });
 
+  describe("clicking a link to the chat from another page (Winston's card)", () => {
+    const nav = (site: string, extra: Record<string, string> = {}) => ({
+      Host: `localhost:${port}`,
+      "Sec-Fetch-Site": site,
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Dest": "document",
+      ...extra,
+    });
+
+    it("opens the page from a same-site or cross-site link", async () => {
+      expect((await raw("GET", "/", nav("same-site"))).status).toBe(200);
+      expect((await raw("GET", "/", nav("cross-site"))).status).toBe(200);
+    });
+
+    it("allows only GET: a navigation cannot be a POST", async () => {
+      expect((await raw("POST", "/api/approve", nav("cross-site", { "Content-Type": "application/json" }), "{}")).status).toBe(403);
+    });
+
+    it("still gives a link nothing but the page: the API needs the token, which a link cannot send", async () => {
+      expect((await raw("GET", "/api/state", nav("cross-site"))).status).toBe(401);
+      expect((await raw("POST", "/api/chat", nav("cross-site", { "Content-Type": "application/json" }), "{}")).status).toBe(403);
+    });
+
+    it("refuses a navigation that names another website as its origin, or another host name", async () => {
+      expect((await raw("GET", "/", nav("cross-site", { Origin: "https://evil.example.com" }))).status).toBe(403);
+      expect((await raw("GET", "/", nav("cross-site", { Host: "evil.example.com" }))).status).toBe(403);
+    });
+
+    it("refuses a script on another page (mode cors, not a navigation) and an embedded frame", async () => {
+      expect((await raw("GET", "/", nav("cross-site", { "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty" }))).status).toBe(403);
+      expect((await raw("GET", "/", nav("cross-site", { "Sec-Fetch-Dest": "iframe" }))).status).toBe(403);
+    });
+  });
+
   it("accepts the page's own origin", async () => {
     const res = await raw("GET", "/api/state", api({ Host: `localhost:${port}`, Origin: `http://localhost:${port}`, "Sec-Fetch-Site": "same-origin" }));
     expect(res.status).toBe(200);

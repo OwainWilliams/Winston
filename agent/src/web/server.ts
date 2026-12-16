@@ -4,7 +4,8 @@
 // server keeps that promise, and adds checks because it can spend money:
 //   - it only answers requests addressed to localhost / 127.0.0.1 / [::1] on its own port
 //     (stops a hostile website using DNS tricks to reach it);
-//   - a browser request from any other site (Origin / Sec-Fetch-Site) is refused;
+//   - a browser request from any other site (Origin / Sec-Fetch-Site) is refused, except a plain
+//     page navigation (clicking a link to the chat, such as the one on Winston's card);
 //   - every API call needs a secret made fresh at each start and given only to the page
 //     this server serves, and must be JSON (which a cross-site form cannot send).
 
@@ -53,6 +54,22 @@ function isSelf(hostOrOrigin: string, localPort: number | undefined, withScheme:
   }
 }
 
+/**
+ * Someone clicking a link (for example the Open link on Winston's card, which lives on a different
+ * port and so a different origin) makes the browser send `Sec-Fetch-Site: same-site` or
+ * `cross-site`. Refusing that made the link show an error. A plain page navigation is safe to
+ * allow: it is a GET for a document, the other site cannot read the answer (the browser
+ * hides it from them), and everything that does something still needs the page's secret, a JSON
+ * body and a same-origin request, none of which a link can supply.
+ */
+function isPageNavigation(req: http.IncomingMessage): boolean {
+  return (
+    req.method === "GET" &&
+    req.headers["sec-fetch-mode"] === "navigate" &&
+    req.headers["sec-fetch-dest"] === "document"
+  );
+}
+
 /** The request-level checks that apply to every route. */
 export function checkRequest(req: http.IncomingMessage): Verdict {
   const port = req.socket.localPort;
@@ -64,7 +81,7 @@ export function checkRequest(req: http.IncomingMessage): Verdict {
     return { ok: false, status: 403, message: "Requests from other sites are not allowed." };
   }
   const site = req.headers["sec-fetch-site"];
-  if (site !== undefined && site !== "same-origin" && site !== "none") {
+  if (site !== undefined && site !== "same-origin" && site !== "none" && !isPageNavigation(req)) {
     return { ok: false, status: 403, message: "Requests from other sites are not allowed." };
   }
   return { ok: true };
